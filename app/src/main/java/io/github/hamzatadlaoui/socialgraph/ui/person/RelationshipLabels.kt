@@ -51,6 +51,32 @@ fun RelationshipType.pickerLabel(): Int = when (this) {
 }
 
 /**
+ * What the picker sorts a relationship type under - sixteen types is too many
+ * to scan as one flat list, but five familiar categories is not.
+ */
+enum class RelationshipGroup(@param:StringRes val label: Int) {
+    FAMILY(R.string.group_family),
+    PARTNER(R.string.group_partner),
+    SOCIAL(R.string.group_social),
+    WORK(R.string.group_work),
+    OTHER(R.string.group_other),
+}
+
+fun RelationshipType.pickerGroup(): RelationshipGroup = when (this) {
+    RelationshipType.PARENT_OF, RelationshipType.CHILD_OF,
+    RelationshipType.SIBLING_OF, RelationshipType.TWIN_OF,
+    -> RelationshipGroup.FAMILY
+    RelationshipType.PARTNER_OF, RelationshipType.SPOUSE_OF, RelationshipType.FIANCE_OF,
+    RelationshipType.EX_PARTNER_OF, RelationshipType.WIDOWED_OF,
+    -> RelationshipGroup.PARTNER
+    RelationshipType.FRIEND_OF, RelationshipType.NEIGHBOUR_OF, RelationshipType.KNOWS ->
+        RelationshipGroup.SOCIAL
+    RelationshipType.COWORKER_OF, RelationshipType.EMPLOYER_OF, RelationshipType.EMPLOYEE_OF ->
+        RelationshipGroup.WORK
+    RelationshipType.CUSTOM -> RelationshipGroup.OTHER
+}
+
+/**
  * Family first, and within it the order a person would say them out loud, then
  * everyone else. Keeps a long page from opening on "Knows".
  */

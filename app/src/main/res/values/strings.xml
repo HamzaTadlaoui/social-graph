@@ -49,6 +49,11 @@
     <string name="relationship_subject">%1$s…</string>
     <string name="relationship_kind">Relationship</string>
     <string name="relationship_label">What to call it</string>
+    <string name="group_family">Family</string>
+    <string name="group_partner">Partner</string>
+    <string name="group_social">Social</string>
+    <string name="group_work">Work</string>
+    <string name="group_other">Other</string>
     <string name="which_person">Search or type a new name</string>
     <string name="create_and_link">Create “%1$s” and link them</string>
     <string name="follow_up_title">Also worth recording?</string>
