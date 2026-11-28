@@ -16,6 +16,12 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
+    <!-- Suggesting people to add from the phone's contacts, asked for only
+         when that screen is opened. Names, nickname, birthday, address, job,
+         note and photo are read; phone numbers and emails never are, and
+         nothing is written back to the contacts. -->
+    <uses-permission android:name="android.permission.READ_CONTACTS" />
+
     <application
         android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"

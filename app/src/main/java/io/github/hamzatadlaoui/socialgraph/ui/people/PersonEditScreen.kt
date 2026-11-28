@@ -19,6 +19,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.FamilyRestroom
+import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
@@ -60,6 +61,7 @@ import io.github.hamzatadlaoui.socialgraph.model.FamilyNames
 import io.github.hamzatadlaoui.socialgraph.model.Gender
 import io.github.hamzatadlaoui.socialgraph.ui.Avatar
 import io.github.hamzatadlaoui.socialgraph.ui.PhotoFramer
+import io.github.hamzatadlaoui.socialgraph.ui.rememberCamera
 
 /**
  * Adding someone should take seconds (section 17), so the name field is the
@@ -83,6 +85,8 @@ fun PersonEditScreen(
         ActivityResultContracts.PickVisualMedia(),
         viewModel::onPhotoPicked,
     )
+    // Taken on the spot, then framed exactly like a photo from the gallery.
+    val takePhoto = rememberCamera { shot -> if (shot != null) viewModel.onPhotoPicked(shot) }
 
     LaunchedEffect(Unit) {
         if (viewModel.isNew) nameFocus.requestFocus()
@@ -150,6 +154,13 @@ fun PersonEditScreen(
                         text = stringResource(R.string.choose_photo),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.primary,
+                    )
+                }
+                IconButton(onClick = takePhoto) {
+                    Icon(
+                        Icons.Default.PhotoCamera,
+                        contentDescription = stringResource(R.string.take_photo),
+                        tint = MaterialTheme.colorScheme.primary,
                     )
                 }
                 if (form.photo.isNotEmpty()) {
@@ -257,8 +268,7 @@ fun PersonEditScreen(
 
     viewModel.framing?.let { picked ->
         PhotoFramer(
-            fileName = picked,
-            photos = photos,
+            source = photos.file(picked),
             onFramed = viewModel::onFramed,
             onWholePhoto = viewModel::onFramingSkipped,
             onCancel = viewModel::onFramingCancelled,

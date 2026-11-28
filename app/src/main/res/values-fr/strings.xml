@@ -141,10 +141,10 @@
     <string name="gedcom_export_hint">Parents, enfants et couples, dans un fichier .ged que tout logiciel de généalogie sait ouvrir. Les amis et les collègues n’y figurent pas.</string>
     <string name="gedcom_import">Importer un arbre généalogique (GEDCOM)</string>
     <string name="gedcom_import_hint">Ajoute les personnes et les liens d’un fichier .ged venu d’un autre logiciel de généalogie. Les personnes déjà présentes ne sont pas modifiées.</string>
-    <string name="gedcom_exported">Arbre généalogique écrit : %1$s.</string>
-    <string name="gedcom_export_empty">Personne n’a encore de lien familial : il n’y a pas d’arbre à écrire.</string>
+    <string name="gedcom_exported">Arbre généalogique écrit : %1$s.</string>
+    <string name="gedcom_export_empty">Personne n’a encore de lien familial : il n’y a pas d’arbre à écrire.</string>
     <string name="gedcom_export_failed">Impossible d’écrire l’arbre généalogique.</string>
-    <string name="gedcom_imported">Ajouté depuis l’arbre : %1$s.</string>
+    <string name="gedcom_imported">Ajouté depuis l’arbre : %1$s.</string>
     <string name="gedcom_import_nobody_new">Tout le monde dans cet arbre était déjà là. Les liens qui manquaient entre eux ont été ajoutés.</string>
     <string name="gedcom_import_failed">Ce fichier n’est pas un arbre généalogique que l’application sait lire.</string>
     <string name="privacy_note">Tout reste sur ce téléphone. L’application n’a pas la permission d’accéder à Internet : elle ne pourrait envoyer vos notes nulle part, même si elle le voulait.</string>
@@ -237,6 +237,7 @@
     <string name="take_parents_name">De %1$s : %2$s</string>
     <string name="change_photo">Changer la photo</string>
     <string name="choose_from_gallery">Choisir dans la galerie</string>
+    <string name="take_photo">Prendre une photo</string>
     <string name="frame_photo">Cadrer la photo</string>
     <string name="frame_photo_hint">Placez le carré sur le visage. Pincez, ou utilisez le curseur, pour l’agrandir ou le réduire.</string>
     <string name="use_whole_photo">Photo entière</string>
@@ -427,7 +428,7 @@
     </plurals>
     <string name="reminders">Rappels d’anniversaire</string>
     <string name="reminders_hint">Une notification le matin de chaque anniversaire. L’écran de verrouillage dit seulement qu’il y en a un, pas de qui.</string>
-    <string name="reminders_need_permission">Les notifications sont désactivées pour cette application : elle n’a aucun moyen de vous le rappeler.</string>
+    <string name="reminders_need_permission">Les notifications sont désactivées pour cette application : elle n’a aucun moyen de vous le rappeler.</string>
     <string name="reminder_channel">Anniversaires</string>
     <string name="reminder_channel_hint">Le matin de l’anniversaire de quelqu’un</string>
     <string name="reminder_one">Anniversaire de %1$s</string>
@@ -475,4 +476,23 @@
     <string name="restore_wrong_password">Ce mot de passe ne l’ouvre pas.</string>
     <string name="open_backup">Ouvrir</string>
     <string name="restore_damaged">Cette sauvegarde a été tronquée ou modifiée depuis qu’elle a été protégée : elle n’a pas été restaurée.</string>
+
+    <!-- Suggérer des personnes à ajouter depuis les contacts du téléphone. -->
+    <string name="contacts_suggest">Suggestions depuis vos contacts</string>
+    <string name="contacts_why">Voyez qui, parmi les contacts du téléphone, n’est pas encore dans l’application, et ajoutez-le d’un geste. Seuls les noms, surnoms, anniversaires, adresses, métiers, notes et photos sont lus : jamais les numéros ni les e-mails, et rien ne quitte le téléphone.</string>
+    <string name="contacts_allow">Autoriser l’accès aux contacts</string>
+    <string name="contacts_refused">L’accès aux contacts est désactivé pour cette application. Vous pouvez l’activer dans les paramètres du téléphone.</string>
+    <string name="contacts_open_settings">Ouvrir les paramètres du téléphone</string>
+    <string name="contacts_search">Chercher dans les contacts</string>
+    <string name="contacts_none_left">Tous vos contacts sont déjà là.</string>
+    <string name="contacts_none_found">Aucun contact ne correspond.</string>
+    <string name="contact_add">Ajouter</string>
+    <string name="contact_hide">Ne plus proposer</string>
+    <string name="contacts_added">%1$s est maintenant dans l’application</string>
+    <string name="contact_open_person">Ouvrir</string>
+    <plurals name="contacts_hidden">
+        <item quantity="one">Proposer à nouveau %1$s contact masqué</item>
+        <item quantity="many">Proposer à nouveau les %1$s de contacts masqués</item>
+        <item quantity="other">Proposer à nouveau les %1$s contacts masqués</item>
+    </plurals>
 </resources>

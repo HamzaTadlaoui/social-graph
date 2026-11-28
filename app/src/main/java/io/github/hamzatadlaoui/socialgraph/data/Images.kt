@@ -29,6 +29,19 @@ object Images {
         ExifInterface(file.path).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)
     }.getOrDefault(CropBox.ORIENTATION_NORMAL).takeIf { it in 1..8 } ?: CropBox.ORIENTATION_NORMAL
 
+    /** The picture's width and height as seen, upright; null for anything that is not a picture. Reads only the header. */
+    fun uprightSize(file: File): Pair<Int, Int>? {
+        if (!file.isFile) return null
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(file.path, bounds)
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+        return if (CropBox.swapsSides(orientation(file))) {
+            bounds.outHeight to bounds.outWidth
+        } else {
+            bounds.outWidth to bounds.outHeight
+        }
+    }
+
     /**
      * Decodes [file] to roughly [size] pixels on its shortest side - halving,
      * so somewhere between [size] and twice that - and turns it upright.

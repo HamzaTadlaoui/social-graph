@@ -8,11 +8,14 @@ import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -43,39 +46,58 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import io.github.hamzatadlaoui.socialgraph.R
-import io.github.hamzatadlaoui.socialgraph.data.PhotoStore
+import io.github.hamzatadlaoui.socialgraph.data.FaceFinder
+import io.github.hamzatadlaoui.socialgraph.data.Images
 import io.github.hamzatadlaoui.socialgraph.model.CropBox
+import io.github.hamzatadlaoui.socialgraph.model.Framing
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.io.File
 
 /**
- * Choosing which square of a picked photo becomes someone's face.
+ * Choosing which square of a picture becomes someone's face.
  *
- * Every avatar in the app is a square cut from the middle of the picture, so a
- * portrait with the face near the top used to lose the face. Here the square
- * can be dragged where the face actually is, and pinched or slid bigger or
- * smaller; [onFramed] hands back where it ended up, as fractions of the
- * upright picture. "Whole photo" keeps the old centre crop for anyone who
- * liked it.
+ * Every avatar in the app is a square, so the square is chosen here: dragged
+ * onto the face and pinched or slid bigger or smaller; [onFramed] hands back
+ * where it ended up, as fractions of the upright picture. It starts on the
+ * face before anyone touches it - around [region] when the picture is a
+ * tagged one, so the tag drawn round them is where it begins, otherwise
+ * wherever the phone finds a face ([FaceFinder]), otherwise in the upper
+ * middle where most faces are. "Whole photo" keeps the picture as it is.
+ *
+ * The picture never takes more than about half the screen, and the rest
+ * scrolls, so the buttons are always within reach whatever shape the photo is.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun PhotoFramer(
-    fileName: String,
-    photos: PhotoStore,
+    source: File,
     onFramed: (CropBox) -> Unit,
     onWholePhoto: () -> Unit,
     onCancel: () -> Unit,
+    region: CropBox? = null,
 ) {
-    var bitmap by remember(fileName) { mutableStateOf<Bitmap?>(null) }
-    LaunchedEffect(fileName) {
-        bitmap = withContext(Dispatchers.IO) { photos.decode(fileName, FRAMING_SIZE) }
-    }
+    var bitmap by remember(source) { mutableStateOf<Bitmap?>(null) }
+    var centreX by remember(source) { mutableFloatStateOf(Framing.DEFAULT.centreX) }
+    var centreY by remember(source) { mutableFloatStateOf(Framing.DEFAULT.centreY) }
+    var side by remember(source) { mutableFloatStateOf(Framing.DEFAULT.side) }
+    // Once a finger has moved the square, finding the face late must not move it back.
+    var touched by remember(source) { mutableStateOf(false) }
 
-    // Faces sit in the upper half of most portraits, so that is where the
-    // square starts; on a landscape the clamp pulls it back to the middle.
-    var centreX by remember(fileName) { mutableFloatStateOf(0.5f) }
-    var centreY by remember(fileName) { mutableFloatStateOf(0.4f) }
-    var side by remember(fileName) { mutableFloatStateOf(0.8f) }
+    LaunchedEffect(source) {
+        val image = withContext(Dispatchers.IO) { Images.decodeUpright(source, FRAMING_SIZE) } ?: return@LaunchedEffect
+        bitmap = image
+        val start = if (region != null) {
+            Framing.around(region, image.width, image.height)
+        } else {
+            withContext(Dispatchers.Default) { FaceFinder.find(image) } ?: Framing.DEFAULT
+        }
+        if (!touched) {
+            centreX = start.centreX
+            centreY = start.centreY
+            side = start.side
+        }
+    }
 
     Dialog(
         onDismissRequest = onCancel,
@@ -86,7 +108,7 @@ fun PhotoFramer(
             modifier = Modifier.fillMaxWidth().padding(16.dp),
         ) {
             Column(
-                modifier = Modifier.padding(16.dp),
+                modifier = Modifier.verticalScroll(rememberScrollState()).padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Text(stringResource(R.string.frame_photo), style = MaterialTheme.typography.titleMedium)
@@ -108,6 +130,7 @@ fun PhotoFramer(
                         image = image,
                         box = box,
                         onPanZoom = { dx, dy, zoom ->
+                            touched = true
                             side = (side * zoom).coerceIn(CropBox.MIN_SQUARE, 1f)
                             // Re-centred from the square as it can actually sit,
                             // so dragging against an edge does not bank
@@ -119,14 +142,18 @@ fun PhotoFramer(
                     )
                     Slider(
                         value = side,
-                        onValueChange = { side = it },
+                        onValueChange = {
+                            touched = true
+                            side = it
+                        },
                         valueRange = CropBox.MIN_SQUARE..1f,
                     )
                 }
 
-                Row(
+                // Three buttons do not fit on one line in every language; they wrap rather than vanish.
+                FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
-                    verticalAlignment = Alignment.CenterVertically,
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     TextButton(onClick = onCancel) { Text(stringResource(R.string.cancel)) }
@@ -162,10 +189,10 @@ private fun FramingCanvas(
     val scrim = MaterialTheme.colorScheme.scrim.copy(alpha = 0.55f)
     val edge = MaterialTheme.colorScheme.primary
 
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .aspectRatio((image.width.toFloat() / image.height).coerceIn(0.6f, 1.6f))
+    FittedPicture(
+        ratio = (image.width.toFloat() / image.height).coerceIn(0.6f, 1.6f),
+        heightShare = FRAMING_SHARE,
+        pictureModifier = Modifier
             .background(MaterialTheme.colorScheme.surfaceVariant)
             .onSizeChanged { viewSize = it },
     ) {
@@ -209,3 +236,6 @@ private fun FramingCanvas(
 
 /** Plenty to frame a face on a phone screen without decoding the original. */
 private const val FRAMING_SIZE = 1200
+
+/** The most of the window the picture may take, with the title, slider and buttons still on screen. */
+private const val FRAMING_SHARE = 0.5f

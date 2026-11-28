@@ -265,6 +265,7 @@
     <!-- Choosing and framing a face. -->
     <string name="change_photo">Change photo</string>
     <string name="choose_from_gallery">Choose from the gallery</string>
+    <string name="take_photo">Take a photo</string>
     <string name="frame_photo">Frame the photo</string>
     <string name="frame_photo_hint">Drag the square onto their face. Pinch, or use the slider, to make it bigger or smaller.</string>
     <string name="use_whole_photo">Whole photo</string>
@@ -538,4 +539,22 @@
     <string name="restore_wrong_password">That password does not open it.</string>
     <string name="open_backup">Open</string>
     <string name="restore_damaged">This backup has been cut short or changed since it was sealed, so it was not restored.</string>
+
+    <!-- Suggesting people to add from the phone's contacts. -->
+    <string name="contacts_suggest">Suggestions from your contacts</string>
+    <string name="contacts_why">See who in your phone\'s contacts is not in the app yet, and add them in one tap. Only names, nicknames, birthdays, addresses, jobs, notes and photos are read: never phone numbers or emails, and nothing leaves the phone.</string>
+    <string name="contacts_allow">Allow access to contacts</string>
+    <string name="contacts_refused">Access to contacts is off for this app. You can turn it on in the phone\'s settings.</string>
+    <string name="contacts_open_settings">Open the phone\'s settings</string>
+    <string name="contacts_search">Search contacts</string>
+    <string name="contacts_none_left">Everyone in your contacts is already here.</string>
+    <string name="contacts_none_found">No contact matches.</string>
+    <string name="contact_add">Add</string>
+    <string name="contact_hide">Don\'t suggest again</string>
+    <string name="contacts_added">%1$s is in the app now</string>
+    <string name="contact_open_person">Open</string>
+    <plurals name="contacts_hidden">
+        <item quantity="one">Suggest %1$s hidden contact again</item>
+        <item quantity="other">Suggest %1$s hidden contacts again</item>
+    </plurals>
 </resources>

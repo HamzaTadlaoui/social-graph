@@ -246,6 +246,7 @@
     <string name="take_parents_name">اسم عائلة %1$s: %2$s</string>
     <string name="change_photo">تغيير الصورة</string>
     <string name="choose_from_gallery">الاختيار من المعرض</string>
+    <string name="take_photo">التقاط صورة</string>
     <string name="frame_photo">تأطير الصورة</string>
     <string name="frame_photo_hint">اسحب المربع إلى الوجه. باعد بين إصبعين أو استعمل المنزلق لتكبيره أو تصغيره.</string>
     <string name="use_whole_photo">الصورة كاملة</string>
@@ -499,4 +500,26 @@
     <string name="restore_wrong_password">كلمة المرور هذه لا تفتحها.</string>
     <string name="open_backup">فتح</string>
     <string name="restore_damaged">هذه النسخة الاحتياطية قُطعت أو عُدّلت منذ حمايتها، فلم تُستعد.</string>
+
+    <!-- اقتراح أشخاص لإضافتهم من جهات اتصال الهاتف. -->
+    <string name="contacts_suggest">اقتراحات من جهات الاتصال</string>
+    <string name="contacts_why">اعرف من في جهات اتصال الهاتف لم يُضَف إلى التطبيق بعد، وأضِفه بلمسة واحدة. لا يُقرأ إلا الأسماء والألقاب وأعياد الميلاد والعناوين والمهن والملاحظات والصور: لا أرقام الهاتف ولا البريد الإلكتروني أبدًا، ولا يغادر شيء الهاتف.</string>
+    <string name="contacts_allow">السماح بالوصول إلى جهات الاتصال</string>
+    <string name="contacts_refused">الوصول إلى جهات الاتصال معطّل لهذا التطبيق. يمكنك تفعيله من إعدادات الهاتف.</string>
+    <string name="contacts_open_settings">فتح إعدادات الهاتف</string>
+    <string name="contacts_search">البحث في جهات الاتصال</string>
+    <string name="contacts_none_left">كل جهات اتصالك موجودة هنا بالفعل.</string>
+    <string name="contacts_none_found">لا توجد جهة اتصال مطابقة.</string>
+    <string name="contact_add">إضافة</string>
+    <string name="contact_hide">عدم الاقتراح مرة أخرى</string>
+    <string name="contacts_added">تمت إضافة %1$s</string>
+    <string name="contact_open_person">فتح</string>
+    <plurals name="contacts_hidden">
+        <item quantity="zero">لا جهات اتصال مخفية</item>
+        <item quantity="one">اقتراح جهة الاتصال المخفية من جديد</item>
+        <item quantity="two">اقتراح جهتَي الاتصال المخفيتين من جديد</item>
+        <item quantity="few">اقتراح %1$s جهات اتصال مخفية من جديد</item>
+        <item quantity="many">اقتراح %1$s جهة اتصال مخفية من جديد</item>
+        <item quantity="other">اقتراح %1$s جهة اتصال مخفية من جديد</item>
+    </plurals>
 </resources>

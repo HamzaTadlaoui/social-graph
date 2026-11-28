@@ -17,6 +17,7 @@ import io.github.hamzatadlaoui.socialgraph.data.PersonEntity
 import io.github.hamzatadlaoui.socialgraph.data.RelationshipEntity
 import io.github.hamzatadlaoui.socialgraph.model.RelationshipType
 import android.net.Uri
+import java.io.File
 import androidx.annotation.StringRes
 import io.github.hamzatadlaoui.socialgraph.graph.parentLineOf
 import androidx.compose.runtime.getValue
@@ -148,46 +149,64 @@ class PersonProfileViewModel(
                 .mapNotNull { byId[it] }
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    /** A photo just picked from the gallery for this person, waiting to be framed. */
-    var framing by mutableStateOf<String?>(null)
+    /**
+     * A picture waiting to be framed for this person: one just copied in from
+     * the gallery or the camera ([copied], gone once it is framed), or a
+     * tagged picture on the Files shelf, which stays where it is and starts
+     * framed on the tag drawn round them ([region]).
+     */
+    data class PhotoToFrame(val source: File, val copied: String?, val region: CropBox?)
+
+    var framing by mutableStateOf<PhotoToFrame?>(null)
         private set
 
-    /** Copies a gallery photo in and opens it for framing; nothing changes on the person yet. */
+    /** Copies a gallery photo (or a camera shot) in and opens it for framing; nothing changes on the person yet. */
     fun onPhotoPicked(uri: Uri?) {
         val photoStore = photos ?: return
         if (uri == null) return
         viewModelScope.launch {
-            framing = withContext(Dispatchers.IO) { photoStore.save(uri) }
+            val name = withContext(Dispatchers.IO) { photoStore.save(uri) } ?: return@launch
+            framing = PhotoToFrame(photoStore.file(name), copied = name, region = null)
         }
     }
 
     /** Crops the framed square out and makes it the person's photo. */
     fun onFramed(box: CropBox) {
         val photoStore = photos ?: return
-        val source = framing ?: return
+        val picked = framing ?: return
         framing = null
         viewModelScope.launch {
-            val cropped = withContext(Dispatchers.IO) { photoStore.cropTo(source, box) }
-            if (cropped == null) {
-                setPhoto(source)
-            } else {
-                setPhoto(cropped)
-                withContext(Dispatchers.IO) { photoStore.delete(source) }
+            val cropped = withContext(Dispatchers.IO) { photoStore.cropTo(picked.source, box) }
+            when {
+                cropped != null -> {
+                    setPhoto(cropped)
+                    picked.copied?.let { withContext(Dispatchers.IO) { photoStore.delete(it) } }
+                }
+                // Could not crop: better the whole photo than none.
+                picked.copied != null -> setPhoto(picked.copied)
             }
         }
     }
 
     /** Keeps the whole picture, centre-cropped wherever it is drawn. */
     fun onFramingSkipped() {
-        val source = framing ?: return
+        val photoStore = photos ?: return
+        val picked = framing ?: return
         framing = null
-        viewModelScope.launch { setPhoto(source) }
+        viewModelScope.launch {
+            // A tagged picture stays on the shelf; the photo is a copy of all of it.
+            val name = picked.copied
+                ?: withContext(Dispatchers.IO) { photoStore.cropTo(picked.source, CropBox(0f, 0f, 1f, 1f)) }
+                ?: return@launch
+            setPhoto(name)
+        }
     }
 
     fun onFramingCancelled() {
-        val source = framing ?: return
+        val picked = framing ?: return
         framing = null
-        viewModelScope.launch { withContext(Dispatchers.IO) { photos?.delete(source) } }
+        val copied = picked.copied ?: return
+        viewModelScope.launch { withContext(Dispatchers.IO) { photos?.delete(copied) } }
     }
 
     fun removePhoto() {
@@ -255,23 +274,14 @@ class PersonProfileViewModel(
     }
 
     /**
-     * Crops the tagged region out of [taggedPhoto] and makes it this
-     * person's photograph, the same crop the document shelf's own "use as
-     * photo" action performs.
+     * Opens [taggedPhoto] for framing, the square starting on the tag drawn
+     * round this person. It used to crop the tag straight out - but a tag is
+     * drawn round a face loosely, any shape, and every avatar is a square, so
+     * the face came out cut wherever the tag was not square already.
      */
     fun useTaggedPhotoAsProfile(taggedPhoto: TaggedPhoto) {
-        val photoStore = photos ?: return
         val fileStore = files ?: return
-        viewModelScope.launch {
-            val name = withContext(Dispatchers.IO) {
-                val source = fileStore.file(taggedPhoto.document.fileName).takeIf { it.isFile }
-                    ?: return@withContext null
-                photoStore.cropFrom(source, taggedPhoto.tag)
-            } ?: return@launch
-            val current = person.value ?: return@launch
-            val previous = current.photo
-            repository.save(current.copy(photo = name))
-            if (previous.isNotEmpty()) withContext(Dispatchers.IO) { photoStore.delete(previous) }
-        }
+        val source = fileStore.file(taggedPhoto.document.fileName).takeIf { it.isFile } ?: return
+        framing = PhotoToFrame(source, copied = null, region = taggedPhoto.tag.takeUnless { it.whole }?.box())
     }
 }

@@ -21,6 +21,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -37,6 +38,9 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import io.github.hamzatadlaoui.socialgraph.AppContainer
 import io.github.hamzatadlaoui.socialgraph.R
+import io.github.hamzatadlaoui.socialgraph.contacts.PhoneContacts
+import io.github.hamzatadlaoui.socialgraph.ui.contacts.ContactSuggestionsScreen
+import io.github.hamzatadlaoui.socialgraph.ui.contacts.ContactSuggestionsViewModel
 import io.github.hamzatadlaoui.socialgraph.ui.documents.DocumentScreen
 import io.github.hamzatadlaoui.socialgraph.ui.documents.DocumentViewModel
 import io.github.hamzatadlaoui.socialgraph.ui.documents.DocumentsScreen
@@ -79,6 +83,7 @@ private object Routes {
     const val ADD_TIE = "tie"
     const val SETTINGS = "settings"
     const val GENDERS = "genders"
+    const val CONTACTS = "contacts"
     const val TIMELINE = "timeline"
     const val PERSON_ID = "personId"
 
@@ -165,7 +170,29 @@ private fun AppNavigation(container: AppContainer) {
                     photos = container.photos,
                     onOpenPerson = { id -> navController.navigate(Routes.profile(id)) },
                     onAddPerson = { navController.navigate(Routes.edit()) },
+                    onOpenContacts = { navController.navigate(Routes.CONTACTS) },
                     onOpenSettings = { navController.navigate(Routes.SETTINGS) },
+                )
+            }
+
+            composable(Routes.CONTACTS) {
+                val context = LocalContext.current.applicationContext
+                val viewModel: ContactSuggestionsViewModel = viewModel(
+                    factory = viewModelFactory {
+                        initializer {
+                            ContactSuggestionsViewModel(
+                                repository = container.repository,
+                                photos = container.photos,
+                                readContacts = { PhoneContacts.read(context.contentResolver) },
+                                remembered = PhoneContacts.Remembered(context),
+                            )
+                        }
+                    },
+                )
+                ContactSuggestionsScreen(
+                    viewModel = viewModel,
+                    onOpenPerson = { id -> navController.navigate(Routes.profile(id)) },
+                    onBack = { navController.popBackStack() },
                 )
             }
 

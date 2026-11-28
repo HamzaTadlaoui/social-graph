@@ -160,7 +160,20 @@ nothing tagged before had to move. Cutting a face out reads only that region
 of the file. A person's or an event's photo is copied in upright, at most
 2048 pixels a side, without the camera's EXIF, and a person's is then framed:
 a square dragged onto the face, rather than whatever the middle of the
-picture happened to be.
+picture happened to be. The square starts on the face before anyone touches
+it: round the tag, when the photo is a tagged one from Files, or else wherever
+Android's own `FaceDetector` finds the biggest face (`data/FaceFinder.kt`, on
+the phone, no library).
+
+Photos can also be taken on the spot, for a person or an event
+(`ui/Camera.kt`). The phone's own camera app writes the shot into one file in
+the app's cache, handed to it through the FileProvider; the app itself never
+asks for the camera permission. The shot then goes through exactly what a
+gallery pick does.
+
+No picture is drawn taller than a share of the window (`ui/FittedPicture.kt`):
+a tall one - a portrait, a phone screenshot - is drawn narrower instead, so the
+framing dialog's buttons and a file's tags underneath always stay in reach.
 
 A rectangle under two per cent of the picture each way is refused, because a stray
 tap on a photograph should not silently become a tag. Deleting a file, or a
@@ -174,6 +187,21 @@ in Files. Event photos from before this were moved across by
 `EventPhotoFiling`, which copies each file in, points the event at the copy,
 and only then deletes the original, so a crash part-way leaves a spare copy
 rather than a missing photo.
+
+## Suggestions from the phone's contacts
+
+The contacts button on People lists who in the phone's contacts is not in the
+app yet, to add in a tap or set aside for good. Access to the contacts
+(`READ_CONTACTS`) is asked for on that screen only, after saying what is read:
+names, nickname, birthday, address, job, note and photo. Phone numbers and
+emails are never read, and nothing is written back to the contacts.
+
+Someone counts as already here when their name, their Arabic-script name or
+their nickname has the same words as the contact's, case, accents and word
+order aside (`model/ContactSuggestions.kt`). Contacts set aside or already
+added are remembered by the contacts app's lookup key, which survives a
+contact being renamed. A birthday saved with no year cannot be kept, since a
+day and month alone are not a date this app holds.
 
 ## Birthdays and the timeline
 

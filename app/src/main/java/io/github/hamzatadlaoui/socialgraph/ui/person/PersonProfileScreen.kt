@@ -53,6 +53,7 @@ import androidx.compose.ui.res.booleanResource
 import io.github.hamzatadlaoui.socialgraph.graph.formatNasab
 import io.github.hamzatadlaoui.socialgraph.model.Gender
 import io.github.hamzatadlaoui.socialgraph.ui.PhotoFramer
+import io.github.hamzatadlaoui.socialgraph.ui.rememberCamera
 import io.github.hamzatadlaoui.socialgraph.ui.display
 import io.github.hamzatadlaoui.socialgraph.ui.events.displayTitle
 import io.github.hamzatadlaoui.socialgraph.ui.events.icon
@@ -154,6 +155,8 @@ fun PersonProfileScreen(
         ActivityResultContracts.PickVisualMedia(),
         viewModel::onPhotoPicked,
     )
+    // Taken on the spot, then framed exactly like a photo from the gallery.
+    val takePhoto = rememberCamera { shot -> if (shot != null) viewModel.onPhotoPicked(shot) }
     val months = stringArrayResource(R.array.months).toList()
     var selectedTab by remember { mutableStateOf<ProfileTab>(ProfileTab.Relationships) }
     var confirmTarget by remember { mutableStateOf<ImpliedTie?>(null) }
@@ -212,6 +215,7 @@ fun PersonProfileScreen(
                 onPickFromGallery = {
                     galleryPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
                 },
+                onTakePhoto = takePhoto,
                 onPickTagged = if (taggedPhotos.isNotEmpty()) ({ pickingPhoto = true }) else null,
                 onRemovePhoto = if (subject.photo.isNotEmpty()) viewModel::removePhoto else null,
             )
@@ -298,8 +302,8 @@ fun PersonProfileScreen(
 
         viewModel.framing?.let { picked ->
             PhotoFramer(
-                fileName = picked,
-                photos = photos,
+                source = picked.source,
+                region = picked.region,
                 onFramed = viewModel::onFramed,
                 onWholePhoto = viewModel::onFramingSkipped,
                 onCancel = viewModel::onFramingCancelled,
@@ -441,6 +445,7 @@ private fun Header(
     photos: PhotoStore,
     lineage: List<PersonEntity>,
     onPickFromGallery: () -> Unit,
+    onTakePhoto: () -> Unit,
     onPickTagged: (() -> Unit)?,
     onRemovePhoto: (() -> Unit)?,
 ) {
@@ -475,6 +480,14 @@ private fun Header(
                     onClick = {
                         choosing = false
                         onPickFromGallery()
+                    },
+                )
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.take_photo)) },
+                    leadingIcon = { Icon(Icons.Default.PhotoCamera, null) },
+                    onClick = {
+                        choosing = false
+                        onTakePhoto()
                     },
                 )
                 if (onPickTagged != null) {

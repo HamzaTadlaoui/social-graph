@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import android.net.Uri
 import android.util.Log
 import io.github.hamzatadlaoui.socialgraph.model.CropBox
+import io.github.hamzatadlaoui.socialgraph.model.Framing
 import java.io.File
 import java.io.InputStream
 import java.util.UUID
@@ -73,12 +74,20 @@ class PhotoStore(context: Context) {
      * ([DocumentTagEntity.whole]) copies the whole picture in instead.
      */
     fun cropFrom(source: File, tag: DocumentTagEntity): String? {
-        val box = if (tag.whole) CropBox(0f, 0f, 1f, 1f) else tag.box()
-        return saveCrop(source, box)
+        if (tag.whole) return saveCrop(source, CropBox(0f, 0f, 1f, 1f))
+        // Squared off around the tag, which can be any shape: every avatar is
+        // a square, and a tall tag cropped as drawn lost the top of the head
+        // to the avatar's own centre crop.
+        val (width, height) = Images.uprightSize(source) ?: return saveCrop(source, tag.box())
+        val around = Framing.around(tag.box(), width, height, room = 1f)
+        return saveCrop(source, CropBox.square(around.centreX, around.centreY, around.side, width, height))
     }
 
     /** The same as [cropFrom], for a square framed on one of this store's own photos. */
     fun cropTo(name: String, box: CropBox): String? = saveCrop(file(name), box)
+
+    /** The same, for a square framed on any picture on the phone - a tagged one on the Files shelf. */
+    fun cropTo(source: File, box: CropBox): String? = saveCrop(source, box)
 
     private fun saveCrop(source: File, box: CropBox): String? {
         val cropped = Images.cropUpright(source, box.tidied(), CROP_SIDE) ?: return null

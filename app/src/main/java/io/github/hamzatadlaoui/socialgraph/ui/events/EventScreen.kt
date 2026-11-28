@@ -30,6 +30,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.PersonAdd
+import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
@@ -71,6 +72,8 @@ import io.github.hamzatadlaoui.socialgraph.data.EventPhotoEntity
 import io.github.hamzatadlaoui.socialgraph.data.PhotoStore
 import io.github.hamzatadlaoui.socialgraph.model.EventKind
 import io.github.hamzatadlaoui.socialgraph.ui.Avatar
+import io.github.hamzatadlaoui.socialgraph.ui.FittedPicture
+import io.github.hamzatadlaoui.socialgraph.ui.rememberCamera
 import io.github.hamzatadlaoui.socialgraph.ui.display
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -105,6 +108,8 @@ fun EventScreen(
         ActivityResultContracts.PickMultipleVisualMedia(),
         viewModel::addPhotos,
     )
+    // A photo taken there and then is filed exactly like one picked.
+    val takePhoto = rememberCamera { shot -> if (shot != null) viewModel.addPhotos(listOf(shot)) }
 
     val heading = when {
         viewModel.title.isNotBlank() -> viewModel.title
@@ -225,6 +230,7 @@ fun EventScreen(
                         PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
                     )
                 },
+                onTake = takePhoto,
                 // A filed photo opens where its faces can be tagged; an old
                 // one not yet moved across simply opens.
                 onOpen = { picture ->
@@ -345,6 +351,7 @@ private fun PhotoGrid(
     photos: PhotoStore,
     files: DocumentStore,
     onAdd: () -> Unit,
+    onTake: () -> Unit,
     onOpen: (EventPicture) -> Unit,
     onLongPress: (EventPicture) -> Unit,
 ) {
@@ -370,6 +377,16 @@ private fun PhotoGrid(
             contentAlignment = Alignment.Center,
         ) {
             Icon(Icons.Default.Add, stringResource(R.string.add_photo))
+        }
+        Box(
+            modifier = Modifier
+                .size(THUMB)
+                .clip(MaterialTheme.shapes.small)
+                .background(MaterialTheme.colorScheme.surfaceVariant)
+                .clickable(onClick = onTake),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(Icons.Default.PhotoCamera, stringResource(R.string.take_photo))
         }
     }
 }
@@ -431,19 +448,20 @@ private fun PhotoViewer(
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth().padding(8.dp)) {
             Column(modifier = Modifier.padding(8.dp)) {
-                Box(
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 240.dp),
-                    contentAlignment = Alignment.Center,
+                val image = bitmap
+                // As big as the screen allows with the buttons still under it.
+                FittedPicture(
+                    ratio = if (image != null && image.height > 0) image.width.toFloat() / image.height else 1f,
+                    heightShare = VIEWER_SHARE,
                 ) {
-                    val image = bitmap
                     if (image == null) {
-                        CircularProgressIndicator()
+                        CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
                     } else {
                         Image(
                             bitmap = image.asImageBitmap(),
                             contentDescription = null,
                             contentScale = ContentScale.Fit,
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier.fillMaxSize(),
                         )
                     }
                 }
@@ -547,3 +565,6 @@ private fun AttendeePicker(
 }
 
 private val THUMB = 96.dp
+
+/** The most of the window a photo opened here may take, so Remove and Close stay on screen. */
+private const val VIEWER_SHARE = 0.7f

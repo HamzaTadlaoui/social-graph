@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -89,6 +88,7 @@ import io.github.hamzatadlaoui.socialgraph.data.PhotoStore
 import io.github.hamzatadlaoui.socialgraph.model.Corner
 import io.github.hamzatadlaoui.socialgraph.model.CropBox
 import io.github.hamzatadlaoui.socialgraph.ui.Avatar
+import io.github.hamzatadlaoui.socialgraph.ui.FittedPicture
 import io.github.hamzatadlaoui.socialgraph.ui.drawBrackets
 import io.github.hamzatadlaoui.socialgraph.ui.theme.Mono
 import kotlinx.coroutines.Dispatchers
@@ -356,21 +356,20 @@ private fun TaggableImage(
     }
 
     val image = bitmap
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = 220.dp)
-            .background(MaterialTheme.colorScheme.surfaceVariant)
-            .aspectRatio(
-                ratio = if (image != null && image.height > 0) {
-                    (image.width.toFloat() / image.height).coerceIn(0.5f, 2f)
-                } else {
-                    1.4f
-                },
-            )
-            .onSizeChanged { viewSize = it },
+    FittedPicture(
+        ratio = if (image != null && image.height > 0) {
+            (image.width.toFloat() / image.height).coerceIn(0.5f, 2f)
+        } else {
+            1.4f
+        },
+        // Never the whole screen: a drag on the picture draws a tag rather
+        // than scrolling, so a picture filling the page used to leave no way
+        // down to who is in it.
+        heightShare = PICTURE_SHARE,
+        modifier = Modifier.background(MaterialTheme.colorScheme.surfaceVariant),
+        pictureModifier = Modifier.onSizeChanged { viewSize = it },
     ) {
-        if (image == null) return@Box
+        if (image == null) return@FittedPicture
 
         Image(
             bitmap = image.asImageBitmap(),
@@ -686,6 +685,9 @@ private fun open(
 
 /** Enough pixels to tag a face in a group photograph without holding the original in memory. */
 private const val LARGE = 1400
+
+/** The most of the window a picture here may take, leaving the page under it in reach. */
+private const val PICTURE_SHARE = 0.6f
 
 /** The corner squares: big enough to see, small enough not to cover the face. */
 private val HANDLE = 12.dp
