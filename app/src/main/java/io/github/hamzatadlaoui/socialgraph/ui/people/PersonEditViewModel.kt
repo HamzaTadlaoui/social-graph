@@ -9,8 +9,19 @@ import androidx.lifecycle.viewModelScope
 import io.github.hamzatadlaoui.socialgraph.data.PeopleRepository
 import io.github.hamzatadlaoui.socialgraph.data.PersonEntity
 import io.github.hamzatadlaoui.socialgraph.data.PhotoStore
+import io.github.hamzatadlaoui.socialgraph.model.CropBox
+import io.github.hamzatadlaoui.socialgraph.model.FamilyNames
 import io.github.hamzatadlaoui.socialgraph.model.FuzzyDate
+import io.github.hamzatadlaoui.socialgraph.model.Gender
+import io.github.hamzatadlaoui.socialgraph.model.RelationshipType
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -24,6 +35,7 @@ data class PersonForm(
     val lastName: String = "",
     val nickname: String = "",
     val pronouns: String = "",
+    val gender: Gender = Gender.UNKNOWN,
     val born: String = "",
     val died: String = "",
     val address: String = "",
@@ -34,6 +46,14 @@ data class PersonForm(
 ) {
     val canSave: Boolean get() = displayName.isNotBlank()
 }
+
+/**
+ * A family name worth offering because it belongs to one of this person's
+ * parents. [isFather] puts it first and words it as "father's"; otherwise it
+ * is named after the parent, since the app has not been told which one the
+ * father is.
+ */
+data class ParentFamilyName(val parentName: String, val familyName: String, val isFather: Boolean)
 
 class PersonEditViewModel(
     private val repository: PeopleRepository,
@@ -47,7 +67,30 @@ class PersonEditViewModel(
     /** Null until an existing person has been read; new people never load one. */
     private var existing: PersonEntity? = null
 
+    /**
+     * Photos copied in while this form was open. None of them belongs to
+     * anyone until Save, so whichever of them is not the one saved - or all
+     * of them, if the form is left without saving - is deleted rather than
+     * left behind. The person's *saved* photo is only ever deleted by Save
+     * itself: picking a new one and then backing out keeps the old face.
+     */
+    private val picked = mutableListOf<String>()
+
+    /** A photo just picked, waiting to be framed, or null when nothing is. */
+    var framing by mutableStateOf<String?>(null)
+        private set
+
     val isNew: Boolean get() = personId == null
+
+    /** Every family name already in use, most used first, for the chips under the field. */
+    val familyNames: StateFlow<List<String>> = repository.people()
+        .map { people -> FamilyNames.ranked(people.filterNot { it.id == personId }.map { it.lastName }) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    /** This person's parents' family names, the father's first when he is known. */
+    val parentFamilyNames: StateFlow<List<ParentFamilyName>> = parentsFlow()
+        .map { parents -> parentFamilyNames(parents) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     init {
         if (personId != null) {
@@ -59,6 +102,7 @@ class PersonEditViewModel(
                         lastName = person.lastName,
                         nickname = person.nickname,
                         pronouns = person.pronouns,
+                        gender = person.gender,
                         born = person.birth.store(),
                         died = person.death.store(),
                         address = person.address,
@@ -72,19 +116,62 @@ class PersonEditViewModel(
         }
     }
 
+    private fun parentsFlow(): Flow<List<PersonEntity>> {
+        val id = personId ?: return flowOf(emptyList())
+        return combine(repository.relationshipsOf(id), repository.people()) { ties, people ->
+            val byId = people.associateBy { it.id }
+            ties.filter { it.type == RelationshipType.CHILD_OF }
+                .mapNotNull { byId[it.toId] }
+                .distinctBy { it.id }
+        }
+    }
+
     fun update(change: (PersonForm) -> PersonForm) {
         form = change(form)
     }
 
+    /**
+     * Copies the picked photo in - turned the right way up and brought down
+     * to a sensible size on the way, see [PhotoStore.save] - and opens it for
+     * framing. The form only points at it once framing is done or skipped.
+     */
     fun onPhotoPicked(uri: Uri?) {
         if (uri == null) return
         viewModelScope.launch {
             val name = withContext(Dispatchers.IO) { photos.save(uri) } ?: return@launch
-            val previous = form.photo
-            form = form.copy(photo = name)
-            // The old file is only dropped once the new one is safely copied in.
-            if (previous.isNotEmpty()) withContext(Dispatchers.IO) { photos.delete(previous) }
+            picked += name
+            framing = name
         }
+    }
+
+    /** Keeps the square the user framed - [box] in fractions of the picture - as their photo. */
+    fun onFramed(box: CropBox) {
+        val source = framing ?: return
+        framing = null
+        viewModelScope.launch {
+            val cropped = withContext(Dispatchers.IO) { photos.cropTo(source, box) }
+            if (cropped != null) {
+                picked += cropped
+                form = form.copy(photo = cropped)
+            } else {
+                form = form.copy(photo = source)
+            }
+        }
+    }
+
+    /** Keeps the photo as it came, centre-cropped wherever it is shown the way it always was. */
+    fun onFramingSkipped() {
+        val source = framing ?: return
+        framing = null
+        form = form.copy(photo = source)
+    }
+
+    fun onFramingCancelled() {
+        framing = null
+    }
+
+    fun removePhoto() {
+        form = form.copy(photo = "")
     }
 
     fun save(onSaved: (String) -> Unit) {
@@ -95,11 +182,13 @@ class PersonEditViewModel(
             if (form.isMe) {
                 repository.clearMe(existing?.id)
             }
+            val previousPhoto = existing?.photo.orEmpty()
             val person = (existing ?: PersonEntity(displayName = "")).copy(
                 displayName = form.displayName.trim(),
                 lastName = form.lastName.trim(),
                 nickname = form.nickname.trim(),
                 pronouns = form.pronouns.trim(),
+                gender = form.gender,
                 birth = FuzzyDate.parse(form.born),
                 death = FuzzyDate.parse(form.died),
                 address = form.address.trim(),
@@ -108,7 +197,15 @@ class PersonEditViewModel(
                 photo = form.photo,
                 isMe = form.isMe,
             )
-            onSaved(repository.save(person).id)
+            val saved = repository.save(person)
+            existing = saved
+            // Only now is the old face safe to let go of: the new one is on
+            // the person, in the database.
+            val unused = picked.filter { it != saved.photo } +
+                listOfNotNull(previousPhoto.takeIf { it.isNotEmpty() && it != saved.photo })
+            picked.clear()
+            withContext(Dispatchers.IO) { unused.forEach(photos::delete) }
+            onSaved(saved.id)
         }
     }
 
@@ -116,8 +213,39 @@ class PersonEditViewModel(
         val person = existing ?: return onDeleted()
         viewModelScope.launch {
             repository.delete(person)
-            withContext(Dispatchers.IO) { photos.delete(person.photo) }
+            val files = picked.toList() + person.photo
+            picked.clear()
+            withContext(Dispatchers.IO) { files.forEach(photos::delete) }
             onDeleted()
+        }
+    }
+
+    /** Left without saving: every photo copied in for this form is nobody's. */
+    override fun onCleared() {
+        picked.forEach(photos::delete)
+        picked.clear()
+    }
+
+    companion object {
+        /**
+         * The father's name alone when he is known and has one - that is the
+         * name a family passes down. Otherwise each parent's, named after
+         * them, since the app cannot tell which of them the father is.
+         */
+        fun parentFamilyNames(parents: List<PersonEntity>): List<ParentFamilyName> {
+            val fathers = parents.filter { it.effectiveGender == Gender.MAN }
+            val father = fathers.singleOrNull()
+            if (father != null) {
+                return if (father.lastName.isBlank()) {
+                    emptyList()
+                } else {
+                    listOf(ParentFamilyName(father.displayName, father.lastName.trim(), isFather = true))
+                }
+            }
+            return parents.filter { it.lastName.isNotBlank() && it.effectiveGender != Gender.WOMAN }
+                .ifEmpty { parents.filter { it.lastName.isNotBlank() } }
+                .map { ParentFamilyName(it.displayName, it.lastName.trim(), isFather = false) }
+                .distinctBy { FamilyNames.fold(it.familyName) }
         }
     }
 }

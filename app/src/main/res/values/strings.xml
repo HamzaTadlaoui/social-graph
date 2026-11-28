@@ -245,4 +245,121 @@
     <string name="no_events_yet">Nothing planned yet.\n\nAdd an event with the button below.</string>
     <string name="no_events_for_person">Not part of any events yet.</string>
     <string name="untitled_event">Untitled event</string>
+
+    <!-- Gender: optional, and only there for the words that depend on it. -->
+    <string name="field_gender">Gender</string>
+    <string name="field_gender_hint">Used for words like father or aunt, and for ibn and bint in Arabic.</string>
+    <string name="gender_unknown">Not said</string>
+    <string name="gender_man">Man</string>
+    <string name="gender_woman">Woman</string>
+
+    <!-- Family names offered under the field. -->
+    <string name="take_fathers_name">Father\'s: %1$s</string>
+    <string name="take_parents_name">%1$s\'s: %2$s</string>
+
+    <!-- Choosing and framing a face. -->
+    <string name="change_photo">Change photo</string>
+    <string name="choose_from_gallery">Choose from the gallery</string>
+    <string name="frame_photo">Frame the photo</string>
+    <string name="frame_photo_hint">Drag the square onto their face. Pinch, or use the slider, to make it bigger or smaller.</string>
+    <string name="use_whole_photo">Whole photo</string>
+    <string name="use_this_square">Use this square</string>
+
+    <!-- The nasab line: "Hamza ibn Ahmed ibn Mohammed". Only shown where show_nasab is true. -->
+    <string name="nasab_ibn">ibn</string>
+    <string name="nasab_bint">bint</string>
+
+    <!-- Kinds of tie, worded for a man (_m) or a woman (_f) on the page they were opened from. -->
+    <string name="tie_parent_of_m">is the father of</string>
+    <string name="tie_parent_of_f">is the mother of</string>
+    <string name="tie_child_of_m">is the son of</string>
+    <string name="tie_child_of_f">is the daughter of</string>
+    <string name="tie_sibling_of_m">is the brother of</string>
+    <string name="tie_sibling_of_f">is the sister of</string>
+    <string name="tie_twin_of_m">is the twin brother of</string>
+    <string name="tie_twin_of_f">is the twin sister of</string>
+    <string name="tie_partner_of_m">@string/tie_partner_of</string>
+    <string name="tie_partner_of_f">@string/tie_partner_of</string>
+    <string name="tie_spouse_of_m">is the husband of</string>
+    <string name="tie_spouse_of_f">is the wife of</string>
+    <string name="tie_fiance_of_m">is the fiancé of</string>
+    <string name="tie_fiance_of_f">is the fiancée of</string>
+    <string name="tie_ex_partner_of_m">@string/tie_ex_partner_of</string>
+    <string name="tie_ex_partner_of_f">@string/tie_ex_partner_of</string>
+    <string name="tie_widowed_of_m">is the widower of</string>
+    <string name="tie_widowed_of_f">is the widow of</string>
+    <string name="tie_friend_of_m">@string/tie_friend_of</string>
+    <string name="tie_friend_of_f">@string/tie_friend_of</string>
+    <string name="tie_coworker_of_m">@string/tie_coworker_of</string>
+    <string name="tie_coworker_of_f">@string/tie_coworker_of</string>
+    <string name="tie_employer_of_m">@string/tie_employer_of</string>
+    <string name="tie_employer_of_f">@string/tie_employer_of</string>
+    <string name="tie_employee_of_m">@string/tie_employee_of</string>
+    <string name="tie_employee_of_f">@string/tie_employee_of</string>
+    <string name="tie_neighbour_of_m">@string/tie_neighbour_of</string>
+    <string name="tie_neighbour_of_f">@string/tie_neighbour_of</string>
+    <string name="tie_knows_m">@string/tie_knows</string>
+    <string name="tie_knows_f">@string/tie_knows</string>
+
+    <!-- Worked-out relations, for a man (_m) or a woman (_f). -->
+    <string name="kin_sibling_m">Brother</string>
+    <string name="kin_sibling_f">Sister</string>
+    <string name="kin_half_sibling_m">Half-brother</string>
+    <string name="kin_half_sibling_f">Half-sister</string>
+    <string name="kin_grandparent_m">Grandfather</string>
+    <string name="kin_grandparent_f">Grandmother</string>
+    <string name="kin_grandchild_m">Grandson</string>
+    <string name="kin_grandchild_f">Granddaughter</string>
+    <string name="kin_great_grandparent_m">Great-grandfather</string>
+    <string name="kin_great_grandparent_f">Great-grandmother</string>
+    <string name="kin_great_grandchild_m">Great-grandson</string>
+    <string name="kin_great_grandchild_f">Great-granddaughter</string>
+    <string name="kin_aunt_or_uncle_m">Uncle</string>
+    <string name="kin_aunt_or_uncle_f">Aunt</string>
+    <string name="kin_niece_or_nephew_m">Nephew</string>
+    <string name="kin_niece_or_nephew_f">Niece</string>
+    <string name="kin_great_aunt_or_uncle_m">Great-uncle</string>
+    <string name="kin_great_aunt_or_uncle_f">Great-aunt</string>
+    <string name="kin_great_niece_or_nephew_m">Great-nephew</string>
+    <string name="kin_great_niece_or_nephew_f">Great-niece</string>
+    <string name="kin_cousin_m">@string/kin_cousin</string>
+    <string name="kin_cousin_f">@string/kin_cousin</string>
+    <string name="kin_parent_in_law_m">Father-in-law</string>
+    <string name="kin_parent_in_law_f">Mother-in-law</string>
+    <string name="kin_child_in_law_m">Son-in-law</string>
+    <string name="kin_child_in_law_f">Daughter-in-law</string>
+    <string name="kin_sibling_in_law_m">Brother-in-law</string>
+    <string name="kin_sibling_in_law_f">Sister-in-law</string>
+    <string name="kin_parents_partner_m">@string/kin_parents_partner</string>
+    <string name="kin_parents_partner_f">@string/kin_parents_partner</string>
+    <string name="kin_partners_child_m">Partner\'s son</string>
+    <string name="kin_partners_child_f">Partner\'s daughter</string>
+    <string name="kin_step_sibling_m">Stepbrother</string>
+    <string name="kin_step_sibling_f">Stepsister</string>
+    <string name="kin_siblings_parent_m">Sibling\'s father</string>
+    <string name="kin_siblings_parent_f">Sibling\'s mother</string>
+
+    <!-- The same, where it matters which side of the family it is on. English
+         and French do not mind, so these point back at the plain words;
+         Arabic has a different word for each. -->
+    <string name="kin_uncle_paternal">@string/kin_aunt_or_uncle_m</string>
+    <string name="kin_aunt_paternal">@string/kin_aunt_or_uncle_f</string>
+    <string name="kin_uncle_maternal">@string/kin_aunt_or_uncle_m</string>
+    <string name="kin_aunt_maternal">@string/kin_aunt_or_uncle_f</string>
+    <string name="kin_half_brother_paternal">@string/kin_half_sibling_m</string>
+    <string name="kin_half_sister_paternal">@string/kin_half_sibling_f</string>
+    <string name="kin_half_brother_maternal">@string/kin_half_sibling_m</string>
+    <string name="kin_half_sister_maternal">@string/kin_half_sibling_f</string>
+    <string name="kin_nephew_via_brother">@string/kin_niece_or_nephew_m</string>
+    <string name="kin_niece_via_brother">@string/kin_niece_or_nephew_f</string>
+    <string name="kin_nephew_via_sister">@string/kin_niece_or_nephew_m</string>
+    <string name="kin_niece_via_sister">@string/kin_niece_or_nephew_f</string>
+    <string name="kin_cousin_m_paternal_uncle">@string/kin_cousin_m</string>
+    <string name="kin_cousin_f_paternal_uncle">@string/kin_cousin_f</string>
+    <string name="kin_cousin_m_paternal_aunt">@string/kin_cousin_m</string>
+    <string name="kin_cousin_f_paternal_aunt">@string/kin_cousin_f</string>
+    <string name="kin_cousin_m_maternal_uncle">@string/kin_cousin_m</string>
+    <string name="kin_cousin_f_maternal_uncle">@string/kin_cousin_f</string>
+    <string name="kin_cousin_m_maternal_aunt">@string/kin_cousin_m</string>
+    <string name="kin_cousin_f_maternal_aunt">@string/kin_cousin_f</string>
 </resources>

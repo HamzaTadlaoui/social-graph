@@ -2,7 +2,6 @@ package io.github.hamzatadlaoui.socialgraph.data
 
 import android.content.Context
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.net.Uri
 import android.provider.OpenableColumns
 import android.util.Log
@@ -75,18 +74,14 @@ class DocumentStore(context: Context) {
      * Decodes an image document down to roughly [size] pixels on its shortest
      * side. Non-images give back null, which is what the icon fallback is for.
      */
-    fun decode(name: String, size: Int): Bitmap? {
-        val file = file(name).takeIf { it.isFile } ?: return null
-        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        BitmapFactory.decodeFile(file.path, bounds)
+    fun decode(name: String, size: Int): Bitmap? = Images.decodeUpright(file(name), size)
 
-        val smallest = minOf(bounds.outWidth, bounds.outHeight).takeIf { it > 0 } ?: return null
-        var sample = 1
-        while (smallest / (sample * 2) >= size) sample *= 2
-
-        val options = BitmapFactory.Options().apply { inSampleSize = sample }
-        return runCatching { BitmapFactory.decodeFile(file.path, options) }.getOrNull()
-    }
+    /**
+     * The file's EXIF orientation, which is what turns a tag stored against
+     * the file's own pixels into one drawn on the upright picture - see
+     * [DocumentTagEntity.upright]. Reads only the header.
+     */
+    fun orientation(name: String): Int = Images.orientation(file(name))
 
     /** The name the picker showed the user, or the last path segment if it will not say. */
     private fun displayName(uri: Uri): String {

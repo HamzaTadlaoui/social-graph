@@ -2,6 +2,7 @@ package io.github.hamzatadlaoui.socialgraph.ui.person
 
 import androidx.annotation.StringRes
 import io.github.hamzatadlaoui.socialgraph.R
+import io.github.hamzatadlaoui.socialgraph.model.Gender
 import io.github.hamzatadlaoui.socialgraph.model.RelationshipType
 
 /**
@@ -27,6 +28,60 @@ fun RelationshipType.sectionTitle(): Int = when (this) {
     RelationshipType.NEIGHBOUR_OF -> R.string.section_neighbours
     RelationshipType.KNOWS -> R.string.section_knows
     RelationshipType.CUSTOM -> R.string.section_other
+}
+
+/**
+ * What the user picks from when adding a tie, worded for whoever's page it
+ * was opened from: "is the father of" for a man, "is the mother of" for a
+ * woman, "is the parent of" when the app has not been told. English mostly
+ * only changes the family words; French and Arabic agree nearly every verb
+ * and noun with the subject, which is why every kind has all three.
+ */
+@StringRes
+fun RelationshipType.pickerLabel(subject: Gender): Int = when (subject) {
+    Gender.MAN -> pickerLabelMan()
+    Gender.WOMAN -> pickerLabelWoman()
+    Gender.UNKNOWN -> pickerLabel()
+}
+
+@StringRes
+private fun RelationshipType.pickerLabelMan(): Int = when (this) {
+    RelationshipType.PARENT_OF -> R.string.tie_parent_of_m
+    RelationshipType.CHILD_OF -> R.string.tie_child_of_m
+    RelationshipType.SIBLING_OF -> R.string.tie_sibling_of_m
+    RelationshipType.TWIN_OF -> R.string.tie_twin_of_m
+    RelationshipType.PARTNER_OF -> R.string.tie_partner_of_m
+    RelationshipType.SPOUSE_OF -> R.string.tie_spouse_of_m
+    RelationshipType.FIANCE_OF -> R.string.tie_fiance_of_m
+    RelationshipType.EX_PARTNER_OF -> R.string.tie_ex_partner_of_m
+    RelationshipType.WIDOWED_OF -> R.string.tie_widowed_of_m
+    RelationshipType.FRIEND_OF -> R.string.tie_friend_of_m
+    RelationshipType.COWORKER_OF -> R.string.tie_coworker_of_m
+    RelationshipType.EMPLOYER_OF -> R.string.tie_employer_of_m
+    RelationshipType.EMPLOYEE_OF -> R.string.tie_employee_of_m
+    RelationshipType.NEIGHBOUR_OF -> R.string.tie_neighbour_of_m
+    RelationshipType.KNOWS -> R.string.tie_knows_m
+    RelationshipType.CUSTOM -> R.string.tie_custom
+}
+
+@StringRes
+private fun RelationshipType.pickerLabelWoman(): Int = when (this) {
+    RelationshipType.PARENT_OF -> R.string.tie_parent_of_f
+    RelationshipType.CHILD_OF -> R.string.tie_child_of_f
+    RelationshipType.SIBLING_OF -> R.string.tie_sibling_of_f
+    RelationshipType.TWIN_OF -> R.string.tie_twin_of_f
+    RelationshipType.PARTNER_OF -> R.string.tie_partner_of_f
+    RelationshipType.SPOUSE_OF -> R.string.tie_spouse_of_f
+    RelationshipType.FIANCE_OF -> R.string.tie_fiance_of_f
+    RelationshipType.EX_PARTNER_OF -> R.string.tie_ex_partner_of_f
+    RelationshipType.WIDOWED_OF -> R.string.tie_widowed_of_f
+    RelationshipType.FRIEND_OF -> R.string.tie_friend_of_f
+    RelationshipType.COWORKER_OF -> R.string.tie_coworker_of_f
+    RelationshipType.EMPLOYER_OF -> R.string.tie_employer_of_f
+    RelationshipType.EMPLOYEE_OF -> R.string.tie_employee_of_f
+    RelationshipType.NEIGHBOUR_OF -> R.string.tie_neighbour_of_f
+    RelationshipType.KNOWS -> R.string.tie_knows_f
+    RelationshipType.CUSTOM -> R.string.tie_custom
 }
 
 /** What the user picks from when adding a tie: "is the parent of", "works with". */

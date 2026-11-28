@@ -7,6 +7,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.hamzatadlaoui.socialgraph.data.PeopleRepository
 import io.github.hamzatadlaoui.socialgraph.data.PersonEntity
+import io.github.hamzatadlaoui.socialgraph.model.FamilyNames
+import io.github.hamzatadlaoui.socialgraph.model.Gender
 import io.github.hamzatadlaoui.socialgraph.model.RelationshipType
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -43,6 +45,20 @@ data class FollowUpPrompt(
     val toId: String,
 )
 
+/**
+ * The family name a person created from [subject]'s page starts out with:
+ * a father's, for a child of his, since that is the name a family passes
+ * down. Nobody else is given one - a new parent, partner or friend could be
+ * from any family at all, and a mother's name is not usually passed on.
+ * Shown on the "Create" row before anything is saved, and editable after.
+ */
+fun inheritedFamilyName(subject: PersonEntity?, type: RelationshipType): String =
+    if (subject != null && type == RelationshipType.PARENT_OF && subject.effectiveGender == Gender.MAN) {
+        subject.lastName.trim()
+    } else {
+        ""
+    }
+
 @OptIn(ExperimentalCoroutinesApi::class)
 class AddRelationshipViewModel(
     private val repository: PeopleRepository,
@@ -68,6 +84,10 @@ class AddRelationshipViewModel(
         .flatMapLatest { repository.search(it) }
         .map { people -> people.filterNot { it.id == personId } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    /** Whose page this was opened from - for the family name a new child of theirs takes. */
+    val subject: StateFlow<PersonEntity?> = repository.person(personId)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     fun onTypeChange(type: RelationshipType) {
         this.type = type
@@ -97,7 +117,9 @@ class AddRelationshipViewModel(
         val trimmed = name.trim()
         if (trimmed.isEmpty()) return
         viewModelScope.launch {
-            val created = repository.save(PersonEntity(displayName = trimmed))
+            val family = inheritedFamilyName(repository.find(personId), type)
+            val (first, last) = FamilyNames.split(trimmed, family)
+            val created = repository.save(PersonEntity(displayName = first, lastName = last))
             repository.link(personId, created.id, type, customLabel.trim())
             finishLinking(created.id, onLinked)
         }

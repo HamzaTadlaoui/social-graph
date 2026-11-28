@@ -30,7 +30,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.ui.res.booleanResource
 import io.github.hamzatadlaoui.socialgraph.R
+import io.github.hamzatadlaoui.socialgraph.graph.formatNasab
+import io.github.hamzatadlaoui.socialgraph.model.Gender
 import io.github.hamzatadlaoui.socialgraph.data.PersonEntity
 import io.github.hamzatadlaoui.socialgraph.data.PhotoStore
 import io.github.hamzatadlaoui.socialgraph.ui.Avatar
@@ -46,6 +49,10 @@ fun PeopleListScreen(
 ) {
     val query by viewModel.query.collectAsStateWithLifecycle()
     val people by viewModel.people.collectAsStateWithLifecycle()
+    val lineages by viewModel.lineages.collectAsStateWithLifecycle()
+    val showNasab = booleanResource(R.bool.show_nasab)
+    val ibn = stringResource(R.string.nasab_ibn)
+    val bint = stringResource(R.string.nasab_bint)
 
     Scaffold(
         topBar = {
@@ -79,7 +86,19 @@ fun PeopleListScreen(
             } else {
                 LazyColumn {
                     items(people, key = { it.id }) { person ->
-                        PersonRow(person, photos) { onOpenPerson(person.id) }
+                        val nasab = if (showNasab) {
+                            formatNasab(
+                                name = person.displayName,
+                                isDaughter = person.effectiveGender == Gender.WOMAN,
+                                ancestors = lineages[person.id].orEmpty(),
+                                familyName = "",
+                                ibn = ibn,
+                                bint = bint,
+                            )
+                        } else {
+                            ""
+                        }
+                        PersonRow(person, nasab, photos) { onOpenPerson(person.id) }
                     }
                 }
             }
@@ -88,7 +107,7 @@ fun PeopleListScreen(
 }
 
 @Composable
-private fun PersonRow(person: PersonEntity, photos: PhotoStore, onClick: () -> Unit) {
+private fun PersonRow(person: PersonEntity, nasab: String, photos: PhotoStore, onClick: () -> Unit) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp),
@@ -100,6 +119,13 @@ private fun PersonRow(person: PersonEntity, photos: PhotoStore, onClick: () -> U
         Avatar(name = person.fullName, photo = person.photo, photos = photos)
         Column {
             Text(person.fullName, style = MaterialTheme.typography.bodyLarge)
+            if (nasab.isNotEmpty()) {
+                Text(
+                    text = nasab,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
             if (person.nickname.isNotBlank()) {
                 Text(
                     text = person.nickname,

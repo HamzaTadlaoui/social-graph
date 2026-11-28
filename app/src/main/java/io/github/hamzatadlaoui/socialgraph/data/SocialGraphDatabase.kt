@@ -19,7 +19,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         EventAttendeeEntity::class,
         EventPhotoEntity::class,
     ],
-    version = 5,
+    version = 6,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)
@@ -187,6 +187,19 @@ abstract class SocialGraphDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * Version 6 adds two optional columns and nothing else: who is a man
+         * or a woman, which French and Arabic need to say anything about
+         * family at all, and what kind of occasion an event was. Both start
+         * empty, which reads back as "not said".
+         */
+        val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `people` ADD COLUMN `gender` TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE `events` ADD COLUMN `kind` TEXT NOT NULL DEFAULT ''")
+            }
+        }
+
         fun get(context: Context): SocialGraphDatabase = instance ?: synchronized(this) {
             instance ?: Room.databaseBuilder(
                 context.applicationContext,
@@ -195,7 +208,7 @@ abstract class SocialGraphDatabase : RoomDatabase() {
             )
                 // Foreign keys are on by default in Room, which is what makes
                 // deleting a person take their ties - and their tags - with them.
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
                 .build()
                 .also { instance = it }
         }

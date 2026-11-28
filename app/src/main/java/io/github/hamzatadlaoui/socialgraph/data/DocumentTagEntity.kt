@@ -50,6 +50,22 @@ data class DocumentTagEntity(
     /** True when this tag is about the document rather than a patch of it. */
     val whole: Boolean get() = right <= left || bottom <= top
 
+    fun box(): CropBox = CropBox(left, top, right, bottom)
+
+    fun withBox(box: CropBox): DocumentTagEntity =
+        copy(left = box.left, top = box.top, right = box.right, bottom = box.bottom)
+
+    /**
+     * This tag as it lands on the picture turned upright, for a file whose
+     * EXIF says [orientation]. Tags are stored against the file's pixels as
+     * they are; see [CropBox.upright]. A whole-document tag has no region to
+     * move and comes back as it was.
+     */
+    fun upright(orientation: Int): DocumentTagEntity = if (whole) this else withBox(box().upright(orientation))
+
+    /** The way back from [upright], for a tag drawn on the picture as seen. */
+    fun stored(orientation: Int): DocumentTagEntity = if (whole) this else withBox(box().stored(orientation))
+
     companion object {
         fun newId(): String = UUID.randomUUID().toString()
 

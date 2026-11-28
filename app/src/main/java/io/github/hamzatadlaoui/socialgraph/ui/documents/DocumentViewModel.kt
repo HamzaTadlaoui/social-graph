@@ -15,6 +15,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -22,10 +24,17 @@ import kotlinx.coroutines.withContext
 /** One tag, with the person it points at already looked up. */
 data class TaggedPerson(val tag: DocumentTagEntity, val person: PersonEntity)
 
+/**
+ * [tagged] holds every tag turned to match the picture as it is drawn,
+ * upright - see [DocumentTagEntity.upright] - so nothing on screen has to
+ * know which way up the file itself is stored. Writing a box back goes
+ * through [orientation] the other way.
+ */
 data class DocumentState(
     val document: DocumentEntity? = null,
     val tagged: List<TaggedPerson> = emptyList(),
     val people: List<PersonEntity> = emptyList(),
+    val orientation: Int = CropBox.ORIENTATION_NORMAL,
     val loading: Boolean = true,
 )
 
@@ -36,19 +45,29 @@ class DocumentViewModel(
     private val documentId: String,
 ) : ViewModel() {
 
+    /** Read once per file: the header is all it takes, but it is still a file read. */
+    private val orientation = repository.document(documentId)
+        .map { it?.takeIf { document -> document.isImage }?.fileName }
+        .distinctUntilChanged()
+        .map { name ->
+            if (name == null) CropBox.ORIENTATION_NORMAL else withContext(Dispatchers.IO) { files.orientation(name) }
+        }
+
     val state: StateFlow<DocumentState> = combine(
         repository.document(documentId),
         repository.tagsOn(documentId),
         repository.people(),
-    ) { document, tags, people ->
+        orientation,
+    ) { document, tags, people, turn ->
         val byId = people.associateBy { it.id }
         DocumentState(
             document = document,
             // A tag whose person has since been deleted simply does not appear;
             // the foreign key will have taken it already, but a restore could
             // still hand us one.
-            tagged = tags.mapNotNull { tag -> byId[tag.personId]?.let { TaggedPerson(tag, it) } },
+            tagged = tags.mapNotNull { tag -> byId[tag.personId]?.let { TaggedPerson(tag.upright(turn), it) } },
             people = people,
+            orientation = turn,
             loading = false,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), DocumentState())
@@ -135,7 +154,9 @@ class DocumentViewModel(
         ) ?: return
 
         _draft.value = current.copy(tagId = tag.id)
-        viewModelScope.launch { repository.tag(tag) }
+        // Drawn on the upright picture, kept against the file's own pixels.
+        val stored = tag.stored(state.value.orientation)
+        viewModelScope.launch { repository.tag(stored) }
     }
 
     /**

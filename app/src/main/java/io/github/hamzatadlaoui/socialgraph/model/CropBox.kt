@@ -74,7 +74,86 @@ data class CropBox(
         Corner.BOTTOM_RIGHT -> right to bottom
     }
 
+    /**
+     * This box, drawn over a file's pixels exactly as they are stored, moved to
+     * where it lands once the picture is turned the way its EXIF [orientation]
+     * says it should be seen. A phone camera usually stores a portrait photo
+     * sideways and says so in a tag; tags on a picture are kept against the
+     * stored pixels, so they still mean the same face whichever way the
+     * picture happens to be drawn.
+     */
+    fun upright(orientation: Int): CropBox = mapped { x, y -> uprightPoint(orientation, x, y) }
+
+    /** The way back from [upright]: a box drawn on the picture as seen, against the pixels as stored. */
+    fun stored(orientation: Int): CropBox = mapped { x, y -> storedPoint(orientation, x, y) }
+
+    // Every EXIF orientation is a quarter turn or a mirror, which keeps a box
+    // a box: two opposite corners are enough, put the right way round after.
+    private inline fun mapped(point: (Float, Float) -> Pair<Float, Float>): CropBox {
+        val (x1, y1) = point(left, top)
+        val (x2, y2) = point(right, bottom)
+        return CropBox(minOf(x1, x2), minOf(y1, y2), maxOf(x1, x2), maxOf(y1, y2))
+    }
+
     companion object {
+        /** EXIF orientation values, 1 to 8, as the tag stores them. */
+        const val ORIENTATION_NORMAL = 1
+        const val ORIENTATION_FLIP_HORIZONTAL = 2
+        const val ORIENTATION_ROTATE_180 = 3
+        const val ORIENTATION_FLIP_VERTICAL = 4
+        const val ORIENTATION_TRANSPOSE = 5
+        const val ORIENTATION_ROTATE_90 = 6
+        const val ORIENTATION_TRANSVERSE = 7
+        const val ORIENTATION_ROTATE_270 = 8
+
+        /** The smallest square a photo can be framed to, as a share of its shorter side. */
+        const val MIN_SQUARE = 0.15f
+
+        /**
+         * A square over a picture of [imageWidth] by [imageHeight], centred as
+         * near [centreX], [centreY] as it can be while staying inside it, and
+         * [side] long as a share of the picture's shorter side. A square in
+         * pixels is not a square in fractions unless the picture is, which is
+         * why this needs the picture's size at all.
+         */
+        fun square(centreX: Float, centreY: Float, side: Float, imageWidth: Int, imageHeight: Int): CropBox {
+            if (imageWidth <= 0 || imageHeight <= 0) return EMPTY
+            val shorter = minOf(imageWidth, imageHeight).toFloat()
+            val length = side.coerceIn(MIN_SQUARE, 1f) * shorter
+            val halfWidth = length / imageWidth / 2f
+            val halfHeight = length / imageHeight / 2f
+            val x = centreX.coerceIn(halfWidth, 1f - halfWidth)
+            val y = centreY.coerceIn(halfHeight, 1f - halfHeight)
+            return CropBox(x - halfWidth, y - halfHeight, x + halfWidth, y + halfHeight)
+        }
+
+        /** True when turning the picture upright swaps its width and height. */
+        fun swapsSides(orientation: Int): Boolean = orientation in ORIENTATION_TRANSPOSE..ORIENTATION_ROTATE_270
+
+        /** Where a point of the stored pixels, in fractions, lands on the upright picture. */
+        fun uprightPoint(orientation: Int, x: Float, y: Float): Pair<Float, Float> = when (orientation) {
+            ORIENTATION_FLIP_HORIZONTAL -> (1f - x) to y
+            ORIENTATION_ROTATE_180 -> (1f - x) to (1f - y)
+            ORIENTATION_FLIP_VERTICAL -> x to (1f - y)
+            ORIENTATION_TRANSPOSE -> y to x
+            ORIENTATION_ROTATE_90 -> (1f - y) to x
+            ORIENTATION_TRANSVERSE -> (1f - y) to (1f - x)
+            ORIENTATION_ROTATE_270 -> y to (1f - x)
+            else -> x to y
+        }
+
+        /** The inverse of [uprightPoint]. */
+        fun storedPoint(orientation: Int, u: Float, v: Float): Pair<Float, Float> = when (orientation) {
+            ORIENTATION_FLIP_HORIZONTAL -> (1f - u) to v
+            ORIENTATION_ROTATE_180 -> (1f - u) to (1f - v)
+            ORIENTATION_FLIP_VERTICAL -> u to (1f - v)
+            ORIENTATION_TRANSPOSE -> v to u
+            ORIENTATION_ROTATE_90 -> v to (1f - u)
+            ORIENTATION_TRANSVERSE -> (1f - v) to (1f - u)
+            ORIENTATION_ROTATE_270 -> (1f - v) to u
+            else -> u to v
+        }
+
         /** Two per cent of the picture each way: smaller than that was a slip, not a tag. */
         const val MINIMUM = 0.02f
 

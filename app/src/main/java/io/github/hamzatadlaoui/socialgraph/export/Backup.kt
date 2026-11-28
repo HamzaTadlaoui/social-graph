@@ -11,7 +11,9 @@ import io.github.hamzatadlaoui.socialgraph.data.PersonEntity
 import io.github.hamzatadlaoui.socialgraph.data.PhotoStore
 import io.github.hamzatadlaoui.socialgraph.data.RelationshipEntity
 import io.github.hamzatadlaoui.socialgraph.model.Certainty
+import io.github.hamzatadlaoui.socialgraph.model.EventKind
 import io.github.hamzatadlaoui.socialgraph.model.FuzzyDate
+import io.github.hamzatadlaoui.socialgraph.model.Gender
 import io.github.hamzatadlaoui.socialgraph.model.RelationshipType
 import org.json.JSONArray
 import org.json.JSONObject
@@ -31,13 +33,14 @@ import java.util.zip.ZipOutputStream
  * that is not this app.
  *
  * Version 2 added `documents` and `documentTags`. Version 3 added `facts`.
- * Version 4 added `events`, `eventAttendees` and `eventPhotos`. A file from
+ * Version 4 added `events`, `eventAttendees` and `eventPhotos`. Version 5
+ * added a person's `gender` and an event's `kind`. A file from
  * an earlier version simply has none of these, and still restores - which
  * is why every reader here is written to find nothing rather than to fail.
  */
 object Backup {
 
-    const val VERSION = 4
+    const val VERSION = 5
     const val JSON_ENTRY = "backup.json"
     const val PHOTOS_ENTRY = "photos/"
     const val DOCUMENTS_ENTRY = "documents/"
@@ -210,6 +213,7 @@ object Backup {
         .put("birth", birth.store())
         .put("death", death.store())
         .put("pronouns", pronouns)
+        .put("gender", gender.store())
         .put("address", address)
         .put("occupation", occupation)
         .put("isMe", isMe)
@@ -230,6 +234,7 @@ object Backup {
             birth = FuzzyDate.parse(json.optString("birth")),
             death = FuzzyDate.parse(json.optString("death")),
             pronouns = json.optString("pronouns"),
+            gender = Gender.fromName(json.optString("gender")),
             address = json.optString("address"),
             occupation = json.optString("occupation"),
             isMe = json.optBoolean("isMe"),
@@ -345,6 +350,7 @@ object Backup {
     private fun EventEntity.toJson() = JSONObject()
         .put("id", id)
         .put("title", title)
+        .put("kind", kind.store())
         .put("date", date.store())
         .put("location", location)
         .put("description", description)
@@ -355,6 +361,7 @@ object Backup {
         return EventEntity(
             id = id,
             title = json.optString("title"),
+            kind = EventKind.fromName(json.optString("kind")),
             date = FuzzyDate.parse(json.optString("date")),
             location = json.optString("location"),
             description = json.optString("description"),

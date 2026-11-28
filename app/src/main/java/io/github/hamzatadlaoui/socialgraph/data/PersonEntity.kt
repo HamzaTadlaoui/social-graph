@@ -3,6 +3,7 @@ package io.github.hamzatadlaoui.socialgraph.data
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 import io.github.hamzatadlaoui.socialgraph.model.FuzzyDate
+import io.github.hamzatadlaoui.socialgraph.model.Gender
 import java.util.UUID
 
 /**
@@ -24,6 +25,8 @@ data class PersonEntity(
     val birth: FuzzyDate = FuzzyDate.Unknown,
     val death: FuzzyDate = FuzzyDate.Unknown,
     val pronouns: String = "",
+    /** Only ever set by the user; see [effectiveGender] for what the app goes on. */
+    val gender: Gender = Gender.UNKNOWN,
     val address: String = "",
     val occupation: String = "",
     /** Marks the one person the app calls "you", for "how do I know them?". */
@@ -34,6 +37,14 @@ data class PersonEntity(
 ) {
     /** Name and nickname the way the list and the graph label a node. */
     val fullName: String get() = listOf(displayName, lastName).filter { it.isNotBlank() }.joinToString(" ")
+
+    /**
+     * The gender the user set, or failing that whatever the pronouns field
+     * says - so the people recorded before there was a gender to set are not
+     * all strangers to "ibn" and "bint" until someone goes back through them.
+     */
+    val effectiveGender: Gender
+        get() = if (gender != Gender.UNKNOWN) gender else Gender.fromPronouns(pronouns)
 
     companion object {
         fun newId(): String = UUID.randomUUID().toString()

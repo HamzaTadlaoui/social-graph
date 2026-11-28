@@ -9,7 +9,9 @@ import io.github.hamzatadlaoui.socialgraph.data.PersonEntity
 import io.github.hamzatadlaoui.socialgraph.data.RelationshipEntity
 import io.github.hamzatadlaoui.socialgraph.export.Backup
 import io.github.hamzatadlaoui.socialgraph.model.Certainty
+import io.github.hamzatadlaoui.socialgraph.model.EventKind
 import io.github.hamzatadlaoui.socialgraph.model.FuzzyDate
+import io.github.hamzatadlaoui.socialgraph.model.Gender
 import io.github.hamzatadlaoui.socialgraph.model.RelationshipType
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -247,8 +249,33 @@ class BackupTest {
     }
 
     @Test
-    fun `the format version says four, now that events are in it`() {
-        assertEquals(4, Backup.VERSION)
+    fun `the format version says five, now that people have a gender and events a kind`() {
+        assertEquals(5, Backup.VERSION)
+    }
+
+    @Test
+    fun `a gender and an event kind survive the round trip`() {
+        val salma = PersonEntity(id = "salma", displayName = "Salma", gender = Gender.WOMAN)
+        val wedding = EventEntity(id = "w", title = "", kind = EventKind.WEDDING)
+        val read = JSONObject(Backup.toJson(listOf(salma), emptyList(), events = listOf(wedding)).toString())
+
+        assertEquals(Gender.WOMAN, Backup.peopleFrom(read).single().gender)
+        assertEquals(EventKind.WEDDING, Backup.eventsFrom(read).single().kind)
+    }
+
+    @Test
+    fun `a version four backup restores with nobody's gender said and every event a plain one`() {
+        val old = JSONObject(
+            """
+            {"version": 4,
+             "people": [{"id": "a", "displayName": "Ahmed"}],
+             "relationships": [],
+             "events": [{"id": "e", "title": "Eid", "date": "2024"}]}
+            """.trimIndent(),
+        )
+
+        assertEquals(Gender.UNKNOWN, Backup.peopleFrom(old).single().gender)
+        assertEquals(EventKind.OTHER, Backup.eventsFrom(old).single().kind)
     }
 
     @Test

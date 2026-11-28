@@ -6,27 +6,38 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.FamilyRestroom
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -35,12 +46,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.compose.runtime.LaunchedEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.hamzatadlaoui.socialgraph.R
 import io.github.hamzatadlaoui.socialgraph.data.PhotoStore
+import io.github.hamzatadlaoui.socialgraph.model.FamilyNames
+import io.github.hamzatadlaoui.socialgraph.model.Gender
 import io.github.hamzatadlaoui.socialgraph.ui.Avatar
+import io.github.hamzatadlaoui.socialgraph.ui.PhotoFramer
 
 /**
  * Adding someone should take seconds (section 17), so the name field is the
@@ -111,23 +126,33 @@ fun PersonEditScreen(
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
-                modifier = Modifier.clickable {
-                    picker.launch(
-                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
-                    )
-                },
             ) {
-                Avatar(
-                    name = form.displayName,
-                    photo = form.photo,
-                    photos = photos,
-                    size = 72.dp,
-                )
-                Text(
-                    text = stringResource(R.string.choose_photo),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.primary,
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    modifier = Modifier.clickable {
+                        picker.launch(
+                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
+                        )
+                    },
+                ) {
+                    Avatar(
+                        name = form.displayName,
+                        photo = form.photo,
+                        photos = photos,
+                        size = 72.dp,
+                    )
+                    Text(
+                        text = stringResource(R.string.choose_photo),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
+                if (form.photo.isNotEmpty()) {
+                    TextButton(onClick = viewModel::removePhoto) {
+                        Text(stringResource(R.string.remove_photo))
+                    }
+                }
             }
 
             Field(
@@ -136,15 +161,15 @@ fun PersonEditScreen(
                 label = R.string.field_name,
                 modifier = Modifier.focusRequester(nameFocus),
             )
-            Field(
-                value = form.lastName,
-                onValueChange = { text -> viewModel.update { it.copy(lastName = text) } },
-                label = R.string.field_last_name,
-            )
+            FamilyNameField(viewModel)
             Field(
                 value = form.nickname,
                 onValueChange = { text -> viewModel.update { it.copy(nickname = text) } },
                 label = R.string.field_nickname,
+            )
+            GenderPicker(
+                selected = form.gender,
+                onSelect = { gender -> viewModel.update { it.copy(gender = gender) } },
             )
             Field(
                 value = form.pronouns,
@@ -201,6 +226,16 @@ fun PersonEditScreen(
         }
     }
 
+    viewModel.framing?.let { picked ->
+        PhotoFramer(
+            fileName = picked,
+            photos = photos,
+            onFramed = viewModel::onFramed,
+            onWholePhoto = viewModel::onFramingSkipped,
+            onCancel = viewModel::onFramingCancelled,
+        )
+    }
+
     if (confirmingDelete) {
         AlertDialog(
             onDismissRequest = { confirmingDelete = false },
@@ -216,6 +251,104 @@ fun PersonEditScreen(
                     Text(stringResource(R.string.cancel))
                 }
             },
+        )
+    }
+}
+
+/**
+ * The family name, and the names worth offering for it: the father's - or
+ * failing that each parent's - always, since taking it is the usual thing;
+ * and while the field has focus, the family names already used most, the
+ * way a family is mostly people sharing one.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun FamilyNameField(viewModel: PersonEditViewModel) {
+    val form = viewModel.form
+    val familyNames by viewModel.familyNames.collectAsStateWithLifecycle()
+    val parentNames by viewModel.parentFamilyNames.collectAsStateWithLifecycle()
+    var focused by remember { mutableStateOf(false) }
+
+    val typed = FamilyNames.fold(form.lastName.trim())
+    val fromParents = parentNames.filterNot { FamilyNames.fold(it.familyName) == typed }
+    val frequent = if (focused) {
+        FamilyNames.suggest(familyNames, form.lastName)
+            .filterNot { name -> fromParents.any { FamilyNames.fold(it.familyName) == FamilyNames.fold(name) } }
+    } else {
+        emptyList()
+    }
+
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Field(
+            value = form.lastName,
+            onValueChange = { text -> viewModel.update { it.copy(lastName = text) } },
+            label = R.string.field_last_name,
+            modifier = Modifier.onFocusChanged { focused = it.isFocused },
+        )
+        if (fromParents.isNotEmpty() || frequent.isNotEmpty()) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                for (offer in fromParents) {
+                    AssistChip(
+                        onClick = { viewModel.update { it.copy(lastName = offer.familyName) } },
+                        label = {
+                            Text(
+                                if (offer.isFather) {
+                                    stringResource(R.string.take_fathers_name, offer.familyName)
+                                } else {
+                                    stringResource(R.string.take_parents_name, offer.parentName, offer.familyName)
+                                },
+                            )
+                        },
+                        leadingIcon = {
+                            Icon(
+                                Icons.Default.FamilyRestroom,
+                                contentDescription = null,
+                                modifier = Modifier.size(AssistChipDefaults.IconSize),
+                            )
+                        },
+                    )
+                }
+                for (name in frequent) {
+                    SuggestionChip(
+                        onClick = { viewModel.update { it.copy(lastName = name) } },
+                        label = { Text(name) },
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** Man, woman, or not said - the last is the default and is never assumed away. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun GenderPicker(selected: Gender, onSelect: (Gender) -> Unit) {
+    val options = listOf(
+        Gender.UNKNOWN to R.string.gender_unknown,
+        Gender.MAN to R.string.gender_man,
+        Gender.WOMAN to R.string.gender_woman,
+    )
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(
+            text = stringResource(R.string.field_gender),
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+            options.forEachIndexed { index, (gender, label) ->
+                SegmentedButton(
+                    selected = selected == gender,
+                    onClick = { onSelect(gender) },
+                    shape = SegmentedButtonDefaults.itemShape(index, options.size),
+                ) {
+                    Text(stringResource(label))
+                }
+            }
+        }
+        Text(
+            text = stringResource(R.string.field_gender_hint),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
 }

@@ -36,6 +36,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.hamzatadlaoui.socialgraph.R
 import io.github.hamzatadlaoui.socialgraph.data.PhotoStore
+import io.github.hamzatadlaoui.socialgraph.model.FamilyNames
+import io.github.hamzatadlaoui.socialgraph.model.Gender
 import io.github.hamzatadlaoui.socialgraph.model.RelationshipType
 import io.github.hamzatadlaoui.socialgraph.ui.Avatar
 
@@ -56,6 +58,7 @@ fun AddRelationshipScreen(
     val query by viewModel.query.collectAsStateWithLifecycle()
     val matches by viewModel.matches.collectAsStateWithLifecycle()
     val pendingPrompts by viewModel.pendingPrompts.collectAsStateWithLifecycle()
+    val subject by viewModel.subject.collectAsStateWithLifecycle()
 
     Scaffold(
         topBar = {
@@ -92,6 +95,7 @@ fun AddRelationshipScreen(
                 // in, one tap away.
                 RelationshipTypeChips(
                     selected = viewModel.type,
+                    subjectGender = subject?.effectiveGender ?: Gender.UNKNOWN,
                     onSelect = viewModel::onTypeChange,
                 )
             }
@@ -130,8 +134,14 @@ fun AddRelationshipScreen(
                             .padding(16.dp),
                     ) {
                         Icon(Icons.Default.PersonAdd, null, tint = MaterialTheme.colorScheme.primary)
+                        // The name exactly as it will be created, family name
+                        // included when a father's child inherits his.
+                        val (first, last) = FamilyNames.split(query, inheritedFamilyName(subject, viewModel.type))
                         Text(
-                            text = stringResource(R.string.create_and_link, query.trim()),
+                            text = stringResource(
+                                R.string.create_and_link,
+                                listOf(first, last).filter { it.isNotBlank() }.joinToString(" "),
+                            ),
                             color = MaterialTheme.colorScheme.primary,
                         )
                     }
@@ -180,7 +190,11 @@ fun AddRelationshipScreen(
  * close first.
  */
 @Composable
-private fun RelationshipTypeChips(selected: RelationshipType, onSelect: (RelationshipType) -> Unit) {
+private fun RelationshipTypeChips(
+    selected: RelationshipType,
+    subjectGender: Gender,
+    onSelect: (RelationshipType) -> Unit,
+) {
     Column(
         verticalArrangement = Arrangement.spacedBy(4.dp),
         modifier = Modifier.padding(horizontal = 16.dp),
@@ -206,7 +220,7 @@ private fun RelationshipTypeChips(selected: RelationshipType, onSelect: (Relatio
                     FilterChip(
                         selected = isSelected,
                         onClick = { onSelect(type) },
-                        label = { Text(stringResource(type.pickerLabel())) },
+                        label = { Text(stringResource(type.pickerLabel(subjectGender))) },
                         leadingIcon = if (isSelected) {
                             {
                                 Icon(

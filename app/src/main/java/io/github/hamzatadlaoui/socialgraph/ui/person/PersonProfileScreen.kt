@@ -40,7 +40,18 @@ import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.LinkOff
 import androidx.compose.material.icons.filled.PermMedia
 import androidx.compose.material.icons.filled.PersonAdd
+import androidx.compose.material.icons.filled.HideImage
 import androidx.compose.material.icons.filled.PhotoCamera
+import androidx.compose.material.icons.filled.PhotoLibrary
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.ui.res.booleanResource
+import io.github.hamzatadlaoui.socialgraph.graph.formatNasab
+import io.github.hamzatadlaoui.socialgraph.model.Gender
+import io.github.hamzatadlaoui.socialgraph.ui.PhotoFramer
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
@@ -130,6 +141,11 @@ fun PersonProfileScreen(
     val facts by viewModel.facts.collectAsStateWithLifecycle()
     val events by viewModel.events.collectAsStateWithLifecycle()
     val taggedPhotos by viewModel.taggedPhotos.collectAsStateWithLifecycle()
+    val lineage by viewModel.lineage.collectAsStateWithLifecycle()
+    val galleryPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.PickVisualMedia(),
+        viewModel::onPhotoPicked,
+    )
     val months = stringArrayResource(R.array.months).toList()
     var selectedTab by remember { mutableStateOf<ProfileTab>(ProfileTab.Relationships) }
     var confirmTarget by remember { mutableStateOf<ImpliedTie?>(null) }
@@ -181,8 +197,12 @@ fun PersonProfileScreen(
             Header(
                 person = subject,
                 photos = photos,
-                hasTaggedPhotos = taggedPhotos.isNotEmpty(),
-                onChoosePhoto = { pickingPhoto = true },
+                lineage = lineage,
+                onPickFromGallery = {
+                    galleryPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                },
+                onPickTagged = if (taggedPhotos.isNotEmpty()) ({ pickingPhoto = true }) else null,
+                onRemovePhoto = if (subject.photo.isNotEmpty()) viewModel::removePhoto else null,
             )
             HorizontalDivider()
             Row(modifier = Modifier.fillMaxSize()) {
@@ -248,7 +268,7 @@ fun PersonProfileScreen(
                     stringResource(R.string.confirm_sibling, target.other.displayName)
                 else -> ""
             }
-            val label = stringResource(target.kinship.label())
+            val label = stringResource(target.label)
             AlertDialog(
                 onDismissRequest = { confirmTarget = null },
                 title = { Text(stringResource(R.string.follow_up_title)) },
@@ -262,6 +282,16 @@ fun PersonProfileScreen(
                 dismissButton = {
                     TextButton(onClick = { confirmTarget = null }) { Text(stringResource(R.string.no)) }
                 },
+            )
+        }
+
+        viewModel.framing?.let { picked ->
+            PhotoFramer(
+                fileName = picked,
+                photos = photos,
+                onFramed = viewModel::onFramed,
+                onWholePhoto = viewModel::onFramingSkipped,
+                onCancel = viewModel::onFramingCancelled,
             )
         }
 
@@ -385,40 +415,101 @@ private fun ProfileRail(
     }
 }
 
+/**
+ * The face and the name. Tapping the face offers every way there is to
+ * change it - a photo from the gallery, framed; a face already tagged in a
+ * filed picture, when there is one; or none - rather than sending the user
+ * off to the edit form for it.
+ *
+ * Under the name, in Arabic, the person's nasab - "Hamza ibn Ahmed ibn
+ * Mohammed" - read up the father's line as far as it is recorded.
+ */
 @Composable
 private fun Header(
     person: PersonEntity,
     photos: PhotoStore,
-    hasTaggedPhotos: Boolean,
-    onChoosePhoto: () -> Unit,
+    lineage: List<PersonEntity>,
+    onPickFromGallery: () -> Unit,
+    onPickTagged: (() -> Unit)?,
+    onRemovePhoto: (() -> Unit)?,
 ) {
+    var choosing by remember { mutableStateOf(false) }
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp),
         modifier = Modifier.fillMaxWidth().padding(16.dp),
     ) {
         Box {
-            Avatar(person.fullName, person.photo, photos, size = 88.dp)
-            // Only offered once there is something to pick from - otherwise
-            // it is a button that always opens onto an empty list.
-            if (hasTaggedPhotos) {
-                Surface(
-                    color = MaterialTheme.colorScheme.primary,
-                    shape = CircleShape,
-                    modifier = Modifier.align(Alignment.BottomEnd).size(28.dp),
-                ) {
-                    IconButton(onClick = onChoosePhoto, modifier = Modifier.size(28.dp)) {
-                        Icon(
-                            imageVector = Icons.Default.PhotoCamera,
-                            contentDescription = stringResource(R.string.choose_from_tagged_photos),
-                            tint = MaterialTheme.colorScheme.onPrimary,
-                            modifier = Modifier.size(16.dp),
-                        )
-                    }
+            Box(modifier = Modifier.clickable { choosing = true }) {
+                Avatar(person.fullName, person.photo, photos, size = 88.dp)
+            }
+            Surface(
+                color = MaterialTheme.colorScheme.primary,
+                shape = CircleShape,
+                modifier = Modifier.align(Alignment.BottomEnd).size(28.dp),
+            ) {
+                IconButton(onClick = { choosing = true }, modifier = Modifier.size(28.dp)) {
+                    Icon(
+                        imageVector = Icons.Default.PhotoCamera,
+                        contentDescription = stringResource(R.string.change_photo),
+                        tint = MaterialTheme.colorScheme.onPrimary,
+                        modifier = Modifier.size(16.dp),
+                    )
+                }
+            }
+            DropdownMenu(expanded = choosing, onDismissRequest = { choosing = false }) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.choose_from_gallery)) },
+                    leadingIcon = { Icon(Icons.Default.PhotoLibrary, null) },
+                    onClick = {
+                        choosing = false
+                        onPickFromGallery()
+                    },
+                )
+                if (onPickTagged != null) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.choose_from_tagged_photos)) },
+                        leadingIcon = { Icon(Icons.Default.PermMedia, null) },
+                        onClick = {
+                            choosing = false
+                            onPickTagged()
+                        },
+                    )
+                }
+                if (onRemovePhoto != null) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.remove_photo)) },
+                        leadingIcon = { Icon(Icons.Default.HideImage, null) },
+                        onClick = {
+                            choosing = false
+                            onRemovePhoto()
+                        },
+                    )
                 }
             }
         }
-        Text(person.fullName, style = MaterialTheme.typography.headlineSmall)
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(person.fullName, style = MaterialTheme.typography.headlineSmall)
+            val nasab = if (booleanResource(R.bool.show_nasab)) {
+                formatNasab(
+                    name = person.displayName,
+                    isDaughter = person.effectiveGender == Gender.WOMAN,
+                    ancestors = lineage.map { it.displayName },
+                    familyName = person.lastName,
+                    ibn = stringResource(R.string.nasab_ibn),
+                    bint = stringResource(R.string.nasab_bint),
+                )
+            } else {
+                ""
+            }
+            if (nasab.isNotEmpty()) {
+                Text(
+                    text = nasab,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
     }
 }
 
@@ -511,7 +602,7 @@ private fun RelationshipsTab(
                 SectionTitle(title = stringResource(R.string.implied_ties), count = implied.size)
             }
             items(implied, key = { it.other.id }) { tie ->
-                val kinshipLabel = stringResource(tie.kinship.label())
+                val kinshipLabel = stringResource(tie.label)
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(16.dp),

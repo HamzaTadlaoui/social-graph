@@ -2,6 +2,7 @@ package io.github.hamzatadlaoui.socialgraph.data
 
 import androidx.room.Entity
 import androidx.room.PrimaryKey
+import io.github.hamzatadlaoui.socialgraph.model.EventKind
 import io.github.hamzatadlaoui.socialgraph.model.FuzzyDate
 import java.util.UUID
 
@@ -17,6 +18,7 @@ import java.util.UUID
 data class EventEntity(
     @PrimaryKey val id: String = newId(),
     val title: String = "",
+    val kind: EventKind = EventKind.OTHER,
     val date: FuzzyDate = FuzzyDate.Unknown,
     val location: String = "",
     val description: String = "",

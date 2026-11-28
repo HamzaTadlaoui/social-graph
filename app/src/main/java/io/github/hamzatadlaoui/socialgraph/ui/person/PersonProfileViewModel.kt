@@ -16,6 +16,17 @@ import io.github.hamzatadlaoui.socialgraph.graph.impliedKin
 import io.github.hamzatadlaoui.socialgraph.data.PersonEntity
 import io.github.hamzatadlaoui.socialgraph.data.RelationshipEntity
 import io.github.hamzatadlaoui.socialgraph.model.RelationshipType
+import android.net.Uri
+import androidx.annotation.StringRes
+import io.github.hamzatadlaoui.socialgraph.graph.parentLineOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import io.github.hamzatadlaoui.socialgraph.graph.LINEAGE_DEPTH
+import io.github.hamzatadlaoui.socialgraph.graph.fatherOf
+import io.github.hamzatadlaoui.socialgraph.graph.paternalLine
+import io.github.hamzatadlaoui.socialgraph.model.CropBox
+import io.github.hamzatadlaoui.socialgraph.model.Gender
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -27,8 +38,22 @@ import kotlinx.coroutines.withContext
 /** One tie, with the person at the other end of it already looked up. */
 data class Tie(val relationship: RelationshipEntity, val other: PersonEntity)
 
-/** A relation the app worked out, and the person it runs through. */
-data class ImpliedTie(val other: PersonEntity, val kinship: Kinship, val throughName: String?)
+/**
+ * A relation the app worked out, and the person it runs through. [side] is
+ * the gender of the parent it comes down through and [via] that of the person
+ * it runs through, for the languages that name an uncle differently on each
+ * side - see [Kinship.label].
+ */
+data class ImpliedTie(
+    val other: PersonEntity,
+    val kinship: Kinship,
+    val throughName: String?,
+    val side: Gender = Gender.UNKNOWN,
+    val via: Gender = Gender.UNKNOWN,
+) {
+    @get:StringRes
+    val label: Int get() = kinship.label(other.effectiveGender, side, via)
+}
 
 /** A photo this person is tagged in, with the tag that marks their part of it. */
 data class TaggedPhoto(val document: DocumentEntity, val tag: DocumentTagEntity)
@@ -61,7 +86,15 @@ class PersonProfileViewModel(
             val byId = people.associateBy { it.id }
             impliedKin(graph, personId).mapNotNull { implied ->
                 byId[implied.personId]?.let {
-                    ImpliedTie(it, implied.kinship, byId[implied.throughId]?.displayName)
+                    val side = parentLineOf(graph, personId, implied)?.let { id -> byId[id]?.effectiveGender }
+                    val via = implied.throughId?.let { id -> byId[id]?.effectiveGender }
+                    ImpliedTie(
+                        other = it,
+                        kinship = implied.kinship,
+                        throughName = byId[implied.throughId]?.displayName,
+                        side = side ?: Gender.UNKNOWN,
+                        via = via ?: Gender.UNKNOWN,
+                    )
                 }
             }.sortedWith(compareBy({ it.kinship.ordinal }, { it.other.fullName.lowercase() }))
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
@@ -87,10 +120,86 @@ class PersonProfileViewModel(
     val taggedPhotos: StateFlow<List<TaggedPhoto>> =
         combine(repository.tagsOf(personId), repository.documentsOf(personId)) { tags, documents ->
             val byId = documents.associateBy { it.id }
-            tags.mapNotNull { tag ->
+            val found = tags.mapNotNull { tag ->
                 byId[tag.documentId]?.takeIf { it.isImage }?.let { TaggedPhoto(it, tag) }
             }
+            // Turned to match the picture as drawn, the way the picker shows
+            // it and the way cropping it expects; see DocumentTagEntity.upright.
+            withContext(Dispatchers.IO) {
+                found.map { photo ->
+                    val turn = files?.orientation(photo.document.fileName) ?: CropBox.ORIENTATION_NORMAL
+                    photo.copy(tag = photo.tag.upright(turn))
+                }
+            }
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    /**
+     * Father, grandfather and on up, nearest first, as far as fathers are
+     * recorded - what an Arabic page reads as "ibn ... ibn ...". Empty when
+     * no father is known; see [fatherOf] for what counts as knowing.
+     */
+    val lineage: StateFlow<List<PersonEntity>> =
+        combine(repository.allRelationships(), repository.people()) { relationships, people ->
+            val graph = PeopleGraph(relationships.map { Edge(it.pairId, it.fromId, it.toId, it.type) })
+            val byId = people.associateBy { it.id }
+            paternalLine(graph, personId, { byId[it]?.effectiveGender ?: Gender.UNKNOWN }, LINEAGE_DEPTH)
+                .mapNotNull { byId[it] }
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    /** A photo just picked from the gallery for this person, waiting to be framed. */
+    var framing by mutableStateOf<String?>(null)
+        private set
+
+    /** Copies a gallery photo in and opens it for framing; nothing changes on the person yet. */
+    fun onPhotoPicked(uri: Uri?) {
+        val photoStore = photos ?: return
+        if (uri == null) return
+        viewModelScope.launch {
+            framing = withContext(Dispatchers.IO) { photoStore.save(uri) }
+        }
+    }
+
+    /** Crops the framed square out and makes it the person's photo. */
+    fun onFramed(box: CropBox) {
+        val photoStore = photos ?: return
+        val source = framing ?: return
+        framing = null
+        viewModelScope.launch {
+            val cropped = withContext(Dispatchers.IO) { photoStore.cropTo(source, box) }
+            if (cropped == null) {
+                setPhoto(source)
+            } else {
+                setPhoto(cropped)
+                withContext(Dispatchers.IO) { photoStore.delete(source) }
+            }
+        }
+    }
+
+    /** Keeps the whole picture, centre-cropped wherever it is drawn. */
+    fun onFramingSkipped() {
+        val source = framing ?: return
+        framing = null
+        viewModelScope.launch { setPhoto(source) }
+    }
+
+    fun onFramingCancelled() {
+        val source = framing ?: return
+        framing = null
+        viewModelScope.launch { withContext(Dispatchers.IO) { photos?.delete(source) } }
+    }
+
+    fun removePhoto() {
+        viewModelScope.launch { setPhoto("") }
+    }
+
+    /** The old file goes only once the person points at the new one. */
+    private suspend fun setPhoto(name: String) {
+        val current = person.value ?: repository.find(personId) ?: return
+        val previous = current.photo
+        if (previous == name) return
+        repository.save(current.copy(photo = name))
+        if (previous.isNotEmpty()) withContext(Dispatchers.IO) { photos?.delete(previous) }
+    }
 
     val ties: StateFlow<List<Tie>> =
         combine(repository.relationshipsOf(personId), repository.people()) { relationships, people ->

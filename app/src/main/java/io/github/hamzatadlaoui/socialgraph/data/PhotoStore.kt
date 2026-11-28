@@ -2,8 +2,9 @@ package io.github.hamzatadlaoui.socialgraph.data
 
 import android.content.Context
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.net.Uri
+import android.util.Log
+import io.github.hamzatadlaoui.socialgraph.model.CropBox
 import java.io.File
 import java.util.UUID
 
@@ -14,6 +15,10 @@ import java.util.UUID
  * NFC reader's page store: a content URI's permission can be taken away by the
  * system or by the user tidying up their gallery, and a face that vanishes from
  * a dossier is worse than the copy costing a few hundred kilobytes.
+ *
+ * Copied in upright and no bigger than [MAX_SIDE] a side (see
+ * [Images.normalise]); photos copied in before that are turned upright as
+ * they are read, so both kinds look the same.
  */
 class PhotoStore(context: Context) {
 
@@ -26,12 +31,22 @@ class PhotoStore(context: Context) {
     fun save(uri: Uri): String? {
         root.mkdirs()
         val name = "${UUID.randomUUID()}.jpg"
+        val incoming = File(root, "$name.part")
         return runCatching {
             app.contentResolver.openInputStream(uri)?.use { input ->
-                File(root, name).outputStream().use { input.copyTo(it) }
+                incoming.outputStream().use { input.copyTo(it) }
             } ?: return null
+            // Anything the phone cannot decode is kept exactly as it came -
+            // better a photo nothing can draw yet than one silently dropped.
+            if (!Images.normalise(incoming, File(root, name), MAX_SIDE)) {
+                incoming.copyTo(File(root, name), overwrite = true)
+            }
             name
-        }.getOrNull()
+        }.onFailure {
+            Log.w(TAG, "Could not copy in the picked photo", it)
+        }.getOrNull().also {
+            incoming.delete()
+        }
     }
 
     /** Puts a photo back where it was, when a backup is restored. */
@@ -49,47 +64,54 @@ class PhotoStore(context: Context) {
      * Crops [tag]'s region out of the picture at [source] and saves the
      * result as a new photo, handing back its name the way [save] does. This
      * is the one moment a crop is written to disk: the tag itself stays a
-     * rectangle, so re-tagging never leaves a stale copy behind. A tag with
-     * no region of its own ([DocumentTagEntity.whole]) copies the whole
-     * picture in instead - see [previewCrop].
+     * rectangle, so re-tagging never leaves a stale copy behind.
+     *
+     * [tag] is in fractions of the picture as it is *seen* - upright - which
+     * is how every screen hands tags around; see
+     * [DocumentTagEntity.upright]. A tag with no region of its own
+     * ([DocumentTagEntity.whole]) copies the whole picture in instead.
      */
     fun cropFrom(source: File, tag: DocumentTagEntity): String? {
-        val full = runCatching { BitmapFactory.decodeFile(source.path) }.getOrNull() ?: return null
-        val cropped = previewCrop(full, tag)
+        val box = if (tag.whole) CropBox(0f, 0f, 1f, 1f) else tag.box()
+        return saveCrop(source, box)
+    }
+
+    /** The same as [cropFrom], for a square framed on one of this store's own photos. */
+    fun cropTo(name: String, box: CropBox): String? = saveCrop(file(name), box)
+
+    private fun saveCrop(source: File, box: CropBox): String? {
+        val cropped = Images.cropUpright(source, box.tidied(), CROP_SIDE) ?: return null
         root.mkdirs()
         val name = "${UUID.randomUUID()}.jpg"
-        return runCatching {
-            File(root, name).outputStream().use { cropped.compress(Bitmap.CompressFormat.JPEG, 90, it) }
-            name
-        }.getOrNull()
+        return name.takeIf { Images.writeJpeg(cropped, File(root, name)) }
     }
 
     /**
      * Decodes a photo down to roughly [size] pixels on its shortest side, which
      * is all a thumbnail or an avatar ever needs and keeps whole albums out of
-     * memory at once.
+     * memory at once. Always upright.
      */
     fun decode(name: String, size: Int): Bitmap? {
-        val file = file(name).takeIf { it.isFile } ?: return null
-        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        BitmapFactory.decodeFile(file.path, bounds)
-
-        val smallest = minOf(bounds.outWidth, bounds.outHeight).takeIf { it > 0 } ?: return null
-        var sample = 1
-        while (smallest / (sample * 2) >= size) sample *= 2
-
-        val options = BitmapFactory.Options().apply { inSampleSize = sample }
-        return runCatching { BitmapFactory.decodeFile(file.path, options) }.getOrNull()
+        if (name.isEmpty()) return null
+        return Images.decodeUpright(file(name), size)
     }
 
     companion object {
+        private const val TAG = "PhotoStore"
         private const val PHOTOS = "photos"
+
+        /** Big enough to fill a phone screen, small enough not to be a camera original. */
+        const val MAX_SIDE = 2048
+
+        /** A face cut out for an avatar: far more than any avatar is drawn at, far less than a photo. */
+        const val CROP_SIDE = 1024
 
         /**
          * The part of [bitmap] that [tag] marks out, or the whole bitmap when
-         * the tag has no region of its own. Shared by [cropFrom], which saves
-         * this to disk, and by a photo picker's live preview, so a preview
-         * never promises a crop that saving would not actually produce.
+         * the tag has no region of its own. Both are upright: a picker's live
+         * preview decodes the picture with [Images.decodeUpright] and hands in
+         * a tag already turned to match, so a preview never promises a crop
+         * that saving would not actually produce.
          */
         fun previewCrop(bitmap: Bitmap, tag: DocumentTagEntity): Bitmap {
             if (tag.whole) return bitmap

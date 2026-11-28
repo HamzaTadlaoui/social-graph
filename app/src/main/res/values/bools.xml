@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Whether a name is followed by its nasab, "ibn ... ibn ...", read up
+         the father's line. An Arabic convention, so on in Arabic only; see
+         values-ar/bools.xml. -->
+    <bool name="show_nasab">false</bool>
+</resources>
