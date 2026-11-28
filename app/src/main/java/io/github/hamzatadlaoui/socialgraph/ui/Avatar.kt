@@ -74,12 +74,16 @@ fun Avatar(
     }
 }
 
-/** "Reda Berrada" becomes "RB"; one word gives one letter; nothing gives "?". */
+/**
+ * "Reda Berrada" becomes "RB"; one word gives one letter; nothing gives "?".
+ * Only letters count: a phone contact saved as "Ahlam Q (Sami)" is "AS", not
+ * "A(", and the number in "Call back 80339" is not an initial at all.
+ */
 internal fun initials(name: String): String {
-    val words = name.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
-    return when (words.size) {
+    val letters = name.split(Regex("\\s+")).mapNotNull { word -> word.firstOrNull { it.isLetter() } }
+    return when (letters.size) {
         0 -> "?"
-        1 -> words[0].take(1).uppercase()
-        else -> (words.first().take(1) + words.last().take(1)).uppercase()
+        1 -> letters[0].uppercase()
+        else -> (letters.first().toString() + letters.last()).uppercase()
     }
 }
