@@ -32,11 +32,25 @@ before upgrading anything.
 | `data/`   | Room entities, DAOs, the repository, the photo store                    |
 | `ui/`     | Compose screens: people, dossier, graph, family, files, settings         |
 | `ui/theme/` | the palette, the type scale and the shapes — the whole look           |
-| `export/` | the backup format                                                       |
+| `export/` | the backup format, and sealing a backup with a password                 |
+| `lock/`   | the optional app lock: when to lock, and asking the phone to unlock     |
 
 `model/` and `graph/` know nothing about Android or Room, which is why every
-interesting rule is covered by ordinary JVM tests — 133 of them, run with
+interesting rule is covered by ordinary JVM tests — 183 of them, run with
 `./gradlew :app:testDebugUnitTest`.
+
+### Seven kinds of tie over sixteen stored ones
+
+Adding a tie asks one of seven things - parent, child, sibling, partner,
+friend, work, other - and, where it has more than one, a second choice under
+it: married, together, engaged, ended or widowed for a partner; twins for a
+sibling; friend, neighbour or acquaintance; colleague, employer or employee.
+`TieCategory` in `model/` maps those onto the sixteen `RelationshipType`s the
+database has always stored, so nothing stored changed. With genders known the
+words come out as "father" or "wife" by themselves; picking Father or Mother
+for someone whose gender is unset records it, and a gender already recorded is
+never overwritten from that screen. Settings → Men and women lists everyone
+still unset, one tap each.
 
 ### Relationships are stored both ways round
 
@@ -84,6 +98,12 @@ page starts out with his family name. And in Arabic, a name is followed by
 its nasab read up the father's line: «حمزة بن أحمد بن محمد», `bint` for a
 daughter. `paternalLine` and `formatNasab` in `graph/` are plain Kotlin and
 stop at a loop as well as at the end of what is known.
+
+A name can also be given in Arabic script - «حمزة», «التادلي» - and wherever
+the app speaks Arabic that is what is shown, the nasab included; search finds
+either spelling. Only what is shown changes: nothing saved goes through it, so
+an Arabic page cannot write an Arabic name over a Latin one. A child created
+from a father's page takes his Arabic family name along with his Latin one.
 
 ### Three languages
 
@@ -145,6 +165,48 @@ picture happened to be.
 A rectangle under two per cent of the picture each way is refused, because a stray
 tap on a photograph should not silently become a tag. Deleting a file, or a
 person, takes their tags with it.
+
+An event's photos are files like any other: adding one to an event files it
+on the shelf, tapping it opens it for tagging, and tagging someone in it
+marks them present at the event - never the reverse, since being in the room
+does not depend on being in the picture. Taking a photo off an event leaves it
+in Files. Event photos from before this were moved across by
+`EventPhotoFiling`, which copies each file in, points the event at the copy,
+and only then deletes the original, so a crash part-way leaves a spare copy
+rather than a missing photo.
+
+## Birthdays and the timeline
+
+The top of People lists the birthdays in the next thirty days, with the age
+each person turns when the year is known and was not marked "about" - "turns
+40" on a guessed year is a guess presented as a fact. Someone born on
+29 February has the 28th in other years. The timeline (from Events, or from a
+person's page for their life alone) is built from what is already dated -
+births, deaths, events, the start and end of a tie - so there is nothing extra
+to keep in step. `upcomingBirthdays` and `Timeline` are plain Kotlin, and the
+day arithmetic is checked against `java.time` for every day from 1600 to 2400.
+
+## Locking the app
+
+Settings → App lock, off unless turned on, asks for the phone's own
+fingerprint, face or screen lock to open the app: BiometricPrompt from
+Android 10, the system's "confirm your screen lock" screen before it, and no
+library either way. There is no PIN of the app's own to forget or to store.
+The lock comes back after the app has been away for a chosen time (at once,
+1, 5 or 15 minutes), and turning it on or off asks first. While it is on, the
+app's pages are kept out of the recent-apps preview - before Android 13 the
+only way to do that is `FLAG_SECURE`, which blocks screenshots of the app too.
+
+The lock is drawn over the app rather than in its place, so a photo being
+picked in another app still arrives and the page is as it was once it opens;
+underneath, the app is hidden from TalkBack too. `LockRule` holds the timing
+and only counts an absence that began after the last unlock, so coming back
+from the phone's own PIN screen can never lock the app again on the spot.
+
+The lock keeps out someone holding an unlocked phone; it does not encrypt the
+database, which already lives in the app's private storage, encrypted by
+Android and closed to other apps. What does leave that storage is a backup,
+which is why a backup can be sealed with a password.
 
 ## The look
 
@@ -215,6 +277,32 @@ that cannot be read is skipped rather than failing the whole restore.
 Version 2 added `documents` and `documentTags`, version 3 `facts`, version 4
 `events`, `eventAttendees` and `eventPhotos`, and version 5 a person's
 `gender` (`"MAN"`, `"WOMAN"` or empty) and an event's `kind` (`"WEDDING"`,
-`"TRIP"`, … or empty). A version 1 file simply has
+`"TRIP"`, … or empty), and version 6 a person's `arabicName` and
+`arabicLastName` and an event photo's `documentId`, which replaces its
+`fileName`. A version 1 file simply has
 neither and still restores, which is why every reader is written to find nothing
 rather than to fail.
+
+### Sealed backups
+
+Given a password, the export is written as `social-graph-….sgbackup` instead:
+the same zip, sealed by `SealedBackup` in `export/`.
+
+```
+"SGSEALED" · version 1 · PBKDF2 iterations · salt (16) · nonce prefix (7) · check (16)
+segment 0 · segment 1 · … · last segment        each: AES-256-GCM, 64 KiB + 16-byte tag
+```
+
+The zip is cut into 64 KiB segments, each sealed with AES-256-GCM, so a backup
+of any size is written and read in a fixed amount of memory and nothing is
+used before the segment it came from has been checked. Each nonce carries the
+segment's number and whether it is the last (the STREAM construction, as in
+Tink and age), so segments cannot be reordered, dropped or cut short without
+the file refusing to open, and every segment is authenticated together with
+the header. The key is PBKDF2-HMAC-SHA256 of the NFC-normalised UTF-8
+password at 600,000 iterations, written out rather than taken from
+`SecretKeyFactory`, whose Android implementations have differed over how a
+non-ASCII password becomes bytes - an Arabic password has to open the file on
+any phone. A check value drawn from the same key tells a wrong password from
+a damaged file before anything is read. Nothing can recover a forgotten
+password; that is what it is for.

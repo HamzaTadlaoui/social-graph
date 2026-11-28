@@ -47,8 +47,15 @@ object Backup {
     const val PHOTOS_ENTRY = "photos/"
     const val DOCUMENTS_ENTRY = "documents/"
 
-    /** What the file is called when the user is asked where to put it. */
-    fun fileName(now: Long): String = "social-graph-${DATE.format(java.util.Date(now))}.zip"
+    /**
+     * What the file is called when the user is asked where to put it. A
+     * sealed one (see [SealedBackup]) is not a zip until it is opened, so it
+     * does not say it is one.
+     */
+    fun fileName(now: Long, sealed: Boolean = false): String =
+        "social-graph-${DATE.format(java.util.Date(now))}.${if (sealed) SEALED_EXTENSION else "zip"}"
+
+    const val SEALED_EXTENSION = "sgbackup"
 
     fun toJson(
         people: List<PersonEntity>,

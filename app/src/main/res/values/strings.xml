@@ -146,7 +146,7 @@
 
     <string name="settings">Settings</string>
     <string name="export_backup">Export a backup</string>
-    <string name="export_backup_hint">One zip holding everyone, every tie and every photo, saved wherever you choose.</string>
+    <string name="export_backup_hint">One file holding everyone, every tie, every photo and every document, saved wherever you choose, and sealed with a password if you want one.</string>
     <string name="restore_backup">Restore from a backup</string>
     <string name="restore_backup_hint">Adds what the file holds to what is already here, matching people by id.</string>
     <string name="backup_written">Backup written: %1$s.</string>
@@ -480,4 +480,40 @@
     <string name="timeline_died">%1$s died</string>
     <string name="timeline_tie_began">%1$s and %2$s: %3$s</string>
     <string name="timeline_tie_ended">%1$s and %2$s: ended</string>
+
+    <!-- The app lock: the phone's own fingerprint, face or screen lock. -->
+    <string name="lock_app">App lock</string>
+    <string name="lock_app_hint">Opening the app asks for the phone\'s fingerprint, face or screen lock, and its pages stay out of the recent-apps preview.</string>
+    <string name="lock_after">Lock again</string>
+    <string name="lock_after_now">As soon as you leave the app</string>
+    <plurals name="lock_after_minutes">
+        <item quantity="one">After %1$s minute away</item>
+        <item quantity="other">After %1$s minutes away</item>
+    </plurals>
+    <!-- Title of the phone's own prompt, when the lock is turned on or off. -->
+    <string name="lock_confirm_title">Confirm it is you</string>
+    <string name="lock_needs_screen_lock">The phone has no screen lock to ask for. Set one up in the phone\'s settings first.</string>
+    <string name="locked_title">Social Graph is locked</string>
+    <string name="unlock">Unlock</string>
+    <!-- Title of the phone's own prompt, on the lock screen. -->
+    <string name="unlock_title">Unlock Social Graph</string>
+
+    <!-- Backups sealed with a password. -->
+    <string name="backup_password_title">Seal it with a password?</string>
+    <string name="backup_password_hint">Leave it empty for a plain zip. With a password, nobody can open the file without it, and nothing can recover a forgotten one.</string>
+    <string name="field_password">Password</string>
+    <string name="field_password_again">The same again</string>
+    <plurals name="password_too_short">
+        <item quantity="one">At least %1$s character</item>
+        <item quantity="other">At least %1$s characters</item>
+    </plurals>
+    <string name="passwords_differ">The two are not the same.</string>
+    <string name="export_plain">Export without a password</string>
+    <string name="export_sealed">Export with this password</string>
+    <string name="show_password">Show the password</string>
+    <string name="hide_password">Hide the password</string>
+    <string name="restore_password_title">This backup is sealed</string>
+    <string name="restore_wrong_password">That password does not open it.</string>
+    <string name="open_backup">Open</string>
+    <string name="restore_damaged">This backup has been cut short or changed since it was sealed, so it was not restored.</string>
 </resources>

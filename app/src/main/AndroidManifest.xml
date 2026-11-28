@@ -4,6 +4,11 @@
     <!-- No INTERNET permission, on purpose: the app holds notes about real
          people and has nowhere to send them. Section 3.2 of the brief. -->
 
+    <!-- The one permission it does ask for: showing the phone's own
+         fingerprint / face / PIN prompt for the optional app lock. Granted
+         at install, with nothing shown to the user; no data goes with it. -->
+    <uses-permission android:name="android.permission.USE_BIOMETRIC" />
+
     <application
         android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"

@@ -130,7 +130,7 @@
     <string name="family_needs_people">سجّل والدَي شخص ما أو شريكه أو أبناءه، وسترسم الشجرة نفسها.</string>
     <string name="settings">الإعدادات</string>
     <string name="export_backup">تصدير نسخة احتياطية</string>
-    <string name="export_backup_hint">ملف zip واحد يضم الجميع وكل علاقة وكل صورة، يُحفظ حيث تشاء.</string>
+    <string name="export_backup_hint">ملف واحد يضم الجميع وكل علاقة وكل صورة وكل مستند، يُحفظ حيث تشاء، ويُحمى بكلمة مرور إن أردت.</string>
     <string name="restore_backup">الاستعادة من نسخة احتياطية</string>
     <string name="restore_backup_hint">يضيف محتوى الملف إلى ما هو موجود، ويطابق الأشخاص بمعرّفاتهم.</string>
     <string name="backup_written">كُتبت النسخة الاحتياطية: %1$s.</string>
@@ -437,4 +437,42 @@
     <string name="timeline_died">وفاة %1$s</string>
     <string name="timeline_tie_began">%1$s و%2$s: %3$s</string>
     <string name="timeline_tie_ended">%1$s و%2$s: انتهت العلاقة</string>
+    <string name="lock_app">قفل التطبيق</string>
+    <string name="lock_app_hint">يطلب فتح التطبيق بصمة الهاتف أو الوجه أو قفل الشاشة، ولا تظهر صفحاته في معاينة التطبيقات الأخيرة.</string>
+    <string name="lock_after">إعادة القفل</string>
+    <string name="lock_after_now">فور مغادرة التطبيق</string>
+    <plurals name="lock_after_minutes">
+        <item quantity="zero">فور المغادرة</item>
+        <item quantity="one">بعد دقيقة واحدة من المغادرة</item>
+        <item quantity="two">بعد دقيقتين من المغادرة</item>
+        <item quantity="few">بعد %1$s دقائق من المغادرة</item>
+        <item quantity="many">بعد %1$s دقيقة من المغادرة</item>
+        <item quantity="other">بعد %1$s دقيقة من المغادرة</item>
+    </plurals>
+    <string name="lock_confirm_title">أكّد أنك أنت</string>
+    <string name="lock_needs_screen_lock">لا يوجد في الهاتف قفل شاشة يمكن طلبه. اضبط واحدًا أولًا في إعدادات الهاتف.</string>
+    <string name="locked_title">التطبيق مقفل</string>
+    <string name="unlock">فتح القفل</string>
+    <string name="unlock_title">فتح قفل Social Graph</string>
+    <string name="backup_password_title">حمايتها بكلمة مرور؟</string>
+    <string name="backup_password_hint">اتركها فارغة لملف zip عادي. مع كلمة مرور، لا يستطيع أحد فتح الملف بدونها، ولا سبيل لاسترجاع كلمة مرور منسية.</string>
+    <string name="field_password">كلمة المرور</string>
+    <string name="field_password_again">كلمة المرور مرة أخرى</string>
+    <plurals name="password_too_short">
+        <item quantity="zero">%1$s حرف على الأقل</item>
+        <item quantity="one">حرف واحد على الأقل</item>
+        <item quantity="two">حرفان على الأقل</item>
+        <item quantity="few">%1$s أحرف على الأقل</item>
+        <item quantity="many">%1$s حرفًا على الأقل</item>
+        <item quantity="other">%1$s حرف على الأقل</item>
+    </plurals>
+    <string name="passwords_differ">الكلمتان غير متطابقتين.</string>
+    <string name="export_plain">تصدير بدون كلمة مرور</string>
+    <string name="export_sealed">تصدير بكلمة المرور هذه</string>
+    <string name="show_password">إظهار كلمة المرور</string>
+    <string name="hide_password">إخفاء كلمة المرور</string>
+    <string name="restore_password_title">هذه النسخة الاحتياطية محمية</string>
+    <string name="restore_wrong_password">كلمة المرور هذه لا تفتحها.</string>
+    <string name="open_backup">فتح</string>
+    <string name="restore_damaged">هذه النسخة الاحتياطية قُطعت أو عُدّلت منذ حمايتها، فلم تُستعد.</string>
 </resources>

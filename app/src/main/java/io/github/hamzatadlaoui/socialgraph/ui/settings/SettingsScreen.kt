@@ -1,44 +1,60 @@
 package io.github.hamzatadlaoui.socialgraph.ui.settings
 
+import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
-import androidx.activity.compose.LocalActivity
-import androidx.compose.foundation.layout.Row
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.RadioButton
-import androidx.compose.material3.TextButton
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
-import io.github.hamzatadlaoui.socialgraph.AppLanguage
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.hamzatadlaoui.socialgraph.AppLanguage
 import io.github.hamzatadlaoui.socialgraph.R
+import io.github.hamzatadlaoui.socialgraph.export.SealedBackup
+import io.github.hamzatadlaoui.socialgraph.lock.AppLock
+import io.github.hamzatadlaoui.socialgraph.lock.UnlockOutcome
+import io.github.hamzatadlaoui.socialgraph.lock.rememberDeviceUnlock
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -46,9 +62,15 @@ fun SettingsScreen(viewModel: SettingsViewModel, onOpenGenders: () -> Unit, onBa
     val context = LocalContext.current
     val snackbars = remember { SnackbarHostState() }
 
-    val export = rememberLauncherForActivityResult(
+    // One launcher for each kind of file, so that which kind was asked for
+    // comes back with the answer even if the process did not survive the wait.
+    val exportOpen = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/zip"),
-    ) { uri -> viewModel.exportTo(context, uri) }
+    ) { uri -> viewModel.exportTo(context, uri, sealed = false) }
+
+    val exportSealed = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/octet-stream"),
+    ) { uri -> viewModel.exportTo(context, uri, sealed = true) }
 
     val restore = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument(),
@@ -73,6 +95,28 @@ fun SettingsScreen(viewModel: SettingsViewModel, onOpenGenders: () -> Unit, onBa
     var choosingLanguage by remember { mutableStateOf(false) }
     val language = remember(choosingLanguage) { AppLanguage.current(context) }
 
+    val lockOn by AppLock.enabled.collectAsStateWithLifecycle()
+    val lockDelay by AppLock.delayMinutes.collectAsStateWithLifecycle()
+    var choosingDelay by remember { mutableStateOf(false) }
+    // Turning the lock on or off both ask first: on, to be sure the phone
+    // has a lock to ask for and that it is the owner holding it; off, so the
+    // lock cannot be taken off by whoever finds the app open.
+    val confirmLockChange = rememberDeviceUnlock(stringResource(R.string.lock_confirm_title)) { outcome ->
+        when (outcome) {
+            UnlockOutcome.UNLOCKED -> {
+                AppLock.confirmed()
+                if (AppLock.enabled.value) AppLock.turnOff(context) else AppLock.turnOn(context)
+            }
+            UnlockOutcome.NO_SCREEN_LOCK -> {
+                AppLock.turnOff(context)
+                viewModel.say(R.string.lock_needs_screen_lock)
+            }
+            UnlockOutcome.CANCELLED -> Unit
+        }
+    }
+
+    var askingExportPassword by remember { mutableStateOf(false) }
+
     Scaffold(
         topBar = {
             TopAppBar(
@@ -86,7 +130,8 @@ fun SettingsScreen(viewModel: SettingsViewModel, onOpenGenders: () -> Unit, onBa
         },
         snackbarHost = { SnackbarHost(snackbars) },
     ) { padding ->
-        Column(modifier = Modifier.padding(padding).fillMaxSize()) {
+        Column(modifier = Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState())) {
+            if (viewModel.busy) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
             Item(
                 title = stringResource(R.string.language),
                 subtitle = languageName(language),
@@ -104,16 +149,41 @@ fun SettingsScreen(viewModel: SettingsViewModel, onOpenGenders: () -> Unit, onBa
                 onClick = onOpenGenders,
             )
             HorizontalDivider()
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(onClick = confirmLockChange)
+                    .padding(16.dp),
+            ) {
+                Column(modifier = Modifier.weight(1f).padding(end = 16.dp)) {
+                    Text(stringResource(R.string.lock_app), style = MaterialTheme.typography.bodyLarge)
+                    Text(
+                        text = stringResource(R.string.lock_app_hint),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Switch(checked = lockOn, onCheckedChange = { confirmLockChange() })
+            }
+            if (lockOn) {
+                Item(
+                    title = stringResource(R.string.lock_after),
+                    subtitle = delayName(lockDelay),
+                    onClick = { choosingDelay = true },
+                )
+            }
+            HorizontalDivider()
             Item(
                 title = stringResource(R.string.export_backup),
                 subtitle = stringResource(R.string.export_backup_hint),
-                onClick = { export.launch(viewModel.suggestedFileName()) },
+                onClick = { if (!viewModel.busy) askingExportPassword = true },
             )
             HorizontalDivider()
             Item(
                 title = stringResource(R.string.restore_backup),
                 subtitle = stringResource(R.string.restore_backup_hint),
-                onClick = { restore.launch(arrayOf("application/zip", "application/octet-stream")) },
+                onClick = { if (!viewModel.busy) restore.launch(arrayOf("application/zip", "application/octet-stream")) },
             )
             HorizontalDivider()
             Text(
@@ -126,33 +196,206 @@ fun SettingsScreen(viewModel: SettingsViewModel, onOpenGenders: () -> Unit, onBa
     }
 
     if (choosingLanguage) {
-        AlertDialog(
-            onDismissRequest = { choosingLanguage = false },
-            title = { Text(stringResource(R.string.language)) },
-            text = {
-                Column {
-                    for (choice in AppLanguage.choices) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable {
-                                    choosingLanguage = false
-                                    if (choice != language && activity != null) AppLanguage.set(activity, choice)
-                                }
-                                .padding(vertical = 4.dp),
-                        ) {
-                            RadioButton(selected = choice == language, onClick = null)
-                            Text(languageName(choice), modifier = Modifier.padding(start = 12.dp))
-                        }
-                    }
-                }
+        Choices(
+            title = stringResource(R.string.language),
+            choices = AppLanguage.choices,
+            selected = language,
+            name = { languageName(it) },
+            onChoose = { choice ->
+                choosingLanguage = false
+                if (choice != language && activity != null) AppLanguage.set(activity, choice)
             },
-            confirmButton = {
-                TextButton(onClick = { choosingLanguage = false }) { Text(stringResource(R.string.cancel)) }
-            },
+            onDismiss = { choosingLanguage = false },
         )
     }
+
+    if (choosingDelay) {
+        Choices(
+            title = stringResource(R.string.lock_after),
+            choices = AppLock.delayChoices,
+            selected = lockDelay,
+            name = { delayName(it) },
+            onChoose = { minutes ->
+                choosingDelay = false
+                AppLock.setDelay(context, minutes)
+            },
+            onDismiss = { choosingDelay = false },
+        )
+    }
+
+    if (askingExportPassword) {
+        ExportPasswordDialog(
+            onExport = { password ->
+                askingExportPassword = false
+                viewModel.sealNextExportWith(password)
+                if (password == null) {
+                    exportOpen.launch(viewModel.suggestedFileName(sealed = false))
+                } else {
+                    exportSealed.launch(viewModel.suggestedFileName(sealed = true))
+                }
+            },
+            onDismiss = { askingExportPassword = false },
+        )
+    }
+
+    viewModel.askingPassword?.let { ask ->
+        RestorePasswordDialog(
+            wrong = ask.wrong,
+            onOpen = { password -> viewModel.restoreFrom(context, ask.source, password) },
+            onDismiss = viewModel::passwordAskDismissed,
+        )
+    }
+}
+
+/**
+ * The password is optional: left empty, the backup is written as a plain zip
+ * as before. Typed, it has to be long enough and typed twice the same, since
+ * nothing can recover it.
+ */
+@Composable
+private fun ExportPasswordDialog(onExport: (String?) -> Unit, onDismiss: () -> Unit) {
+    // Not rememberSaveable: saved state can outlive the screen on disk, and a password has no business there.
+    var password by remember { mutableStateOf("") }
+    var again by remember { mutableStateOf("") }
+    var shown by rememberSaveable { mutableStateOf(false) }
+    val tooShort = password.isNotEmpty() && password.length < SealedBackup.MIN_PASSWORD
+    val differ = again.isNotEmpty() && again != password
+    val ready = password.isEmpty() || (!tooShort && again == password)
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.backup_password_title)) },
+        text = {
+            Column {
+                Text(stringResource(R.string.backup_password_hint), style = MaterialTheme.typography.bodyMedium)
+                PasswordField(
+                    value = password,
+                    onValueChange = { password = it },
+                    label = stringResource(R.string.field_password),
+                    shown = shown,
+                    onToggleShown = { shown = !shown },
+                    error = if (tooShort) {
+                        pluralStringResource(R.plurals.password_too_short, SealedBackup.MIN_PASSWORD, SealedBackup.MIN_PASSWORD)
+                    } else {
+                        null
+                    },
+                    modifier = Modifier.padding(top = 16.dp),
+                )
+                if (password.isNotEmpty()) {
+                    PasswordField(
+                        value = again,
+                        onValueChange = { again = it },
+                        label = stringResource(R.string.field_password_again),
+                        shown = shown,
+                        onToggleShown = { shown = !shown },
+                        error = if (differ) stringResource(R.string.passwords_differ) else null,
+                        modifier = Modifier.padding(top = 8.dp),
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(enabled = ready, onClick = { onExport(password.ifEmpty { null }) }) {
+                Text(stringResource(if (password.isEmpty()) R.string.export_plain else R.string.export_sealed))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
+        },
+    )
+}
+
+@Composable
+private fun RestorePasswordDialog(wrong: Boolean, onOpen: (String) -> Unit, onDismiss: () -> Unit) {
+    var password by remember { mutableStateOf("") }
+    var shown by rememberSaveable { mutableStateOf(false) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.restore_password_title)) },
+        text = {
+            PasswordField(
+                value = password,
+                onValueChange = { password = it },
+                label = stringResource(R.string.field_password),
+                shown = shown,
+                onToggleShown = { shown = !shown },
+                error = if (wrong) stringResource(R.string.restore_wrong_password) else null,
+            )
+        },
+        confirmButton = {
+            TextButton(enabled = password.isNotEmpty(), onClick = { onOpen(password) }) {
+                Text(stringResource(R.string.open_backup))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
+        },
+    )
+}
+
+@Composable
+private fun PasswordField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    label: String,
+    shown: Boolean,
+    onToggleShown: () -> Unit,
+    error: String?,
+    modifier: Modifier = Modifier,
+) {
+    OutlinedTextField(
+        value = value,
+        onValueChange = onValueChange,
+        label = { Text(label) },
+        singleLine = true,
+        isError = error != null,
+        supportingText = error?.let { { Text(it) } },
+        visualTransformation = if (shown) VisualTransformation.None else PasswordVisualTransformation(),
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false),
+        trailingIcon = {
+            IconButton(onClick = onToggleShown) {
+                Icon(
+                    if (shown) Icons.Default.VisibilityOff else Icons.Default.Visibility,
+                    contentDescription = stringResource(if (shown) R.string.hide_password else R.string.show_password),
+                )
+            }
+        },
+        modifier = modifier.fillMaxWidth(),
+    )
+}
+
+@Composable
+private fun <T> Choices(
+    title: String,
+    choices: List<T>,
+    selected: T,
+    name: @Composable (T) -> String,
+    onChoose: (T) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = {
+            Column {
+                for (choice in choices) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onChoose(choice) }
+                            .padding(vertical = 4.dp),
+                    ) {
+                        RadioButton(selected = choice == selected, onClick = null)
+                        Text(name(choice), modifier = Modifier.padding(start = 12.dp))
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
+        },
+    )
 }
 
 /** Each language named in itself, so whoever cannot read the current one can still find theirs. */
@@ -163,6 +406,14 @@ private fun languageName(tag: String): String = when (tag) {
     "ar" -> stringResource(R.string.language_ar)
     else -> stringResource(R.string.language_system)
 }
+
+@Composable
+private fun delayName(minutes: Int): String =
+    if (minutes == 0) {
+        stringResource(R.string.lock_after_now)
+    } else {
+        pluralStringResource(R.plurals.lock_after_minutes, minutes, minutes)
+    }
 
 @Composable
 private fun Item(title: String, subtitle: String, onClick: () -> Unit) {

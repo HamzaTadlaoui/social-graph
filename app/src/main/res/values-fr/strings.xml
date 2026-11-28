@@ -130,7 +130,7 @@
     <string name="family_needs_people">Indiquez les parents, le conjoint ou les enfants de quelqu’un, et l’arbre se dessine tout seul.</string>
     <string name="settings">Réglages</string>
     <string name="export_backup">Exporter une sauvegarde</string>
-    <string name="export_backup_hint">Un seul zip avec tout le monde, chaque lien et chaque photo, enregistré où vous voulez.</string>
+    <string name="export_backup_hint">Un seul fichier avec tout le monde, chaque lien, chaque photo et chaque document, enregistré où vous voulez, et protégé par un mot de passe si vous le souhaitez.</string>
     <string name="restore_backup">Restaurer une sauvegarde</string>
     <string name="restore_backup_hint">Ajoute le contenu du fichier à ce qui est déjà là, en reconnaissant chaque personne à son identifiant.</string>
     <string name="backup_written">Sauvegarde écrite : %1$s.</string>
@@ -422,4 +422,36 @@
     <string name="timeline_died">Décès : %1$s</string>
     <string name="timeline_tie_began">%1$s et %2$s : %3$s</string>
     <string name="timeline_tie_ended">%1$s et %2$s : fin</string>
+    <string name="lock_app">Verrouillage de l’application</string>
+    <string name="lock_app_hint">Pour s’ouvrir, l’application demande l’empreinte, le visage ou le verrouillage d’écran du téléphone, et ses pages restent hors de l’aperçu des applications récentes.</string>
+    <string name="lock_after">Reverrouiller</string>
+    <string name="lock_after_now">Dès que vous quittez l’application</string>
+    <plurals name="lock_after_minutes">
+        <item quantity="one">Après %1$s minute d’absence</item>
+        <item quantity="many">Après %1$s de minutes d’absence</item>
+        <item quantity="other">Après %1$s minutes d’absence</item>
+    </plurals>
+    <string name="lock_confirm_title">Confirmez que c’est vous</string>
+    <string name="lock_needs_screen_lock">Le téléphone n’a pas de verrouillage d’écran à demander. Configurez-en un d’abord dans ses réglages.</string>
+    <string name="locked_title">Social Graph est verrouillé</string>
+    <string name="unlock">Déverrouiller</string>
+    <string name="unlock_title">Déverrouiller Social Graph</string>
+    <string name="backup_password_title">La protéger par un mot de passe ?</string>
+    <string name="backup_password_hint">Laissez vide pour un simple zip. Avec un mot de passe, personne ne peut ouvrir le fichier sans lui, et rien ne permet de retrouver un mot de passe oublié.</string>
+    <string name="field_password">Mot de passe</string>
+    <string name="field_password_again">Le même, une seconde fois</string>
+    <plurals name="password_too_short">
+        <item quantity="one">Au moins %1$s caractère</item>
+        <item quantity="many">Au moins %1$s de caractères</item>
+        <item quantity="other">Au moins %1$s caractères</item>
+    </plurals>
+    <string name="passwords_differ">Les deux ne sont pas identiques.</string>
+    <string name="export_plain">Exporter sans mot de passe</string>
+    <string name="export_sealed">Exporter avec ce mot de passe</string>
+    <string name="show_password">Afficher le mot de passe</string>
+    <string name="hide_password">Masquer le mot de passe</string>
+    <string name="restore_password_title">Cette sauvegarde est protégée</string>
+    <string name="restore_wrong_password">Ce mot de passe ne l’ouvre pas.</string>
+    <string name="open_backup">Ouvrir</string>
+    <string name="restore_damaged">Cette sauvegarde a été tronquée ou modifiée depuis qu’elle a été protégée : elle n’a pas été restaurée.</string>
 </resources>
