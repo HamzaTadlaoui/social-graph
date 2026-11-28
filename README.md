@@ -35,7 +35,7 @@ before upgrading anything.
 | `export/` | the backup format                                                       |
 
 `model/` and `graph/` know nothing about Android or Room, which is why every
-interesting rule is covered by ordinary JVM tests — 34 of them, run with
+interesting rule is covered by ordinary JVM tests — 133 of them, run with
 `./gradlew :app:testDebugUnitTest`.
 
 ### Relationships are stored both ways round
@@ -68,6 +68,39 @@ people to call themselves rather than for a database to decide. Half-siblings
 are only named as such when both parents of both children are known; with one
 parent recorded there is no way to tell, so the gentler answer wins.
 
+### Fathers, family names, and ibn
+
+A person can be marked a man or a woman, or left unsaid, which is the
+default; anyone left unsaid is read from their pronouns field if it says
+"he", "she", "il", "elle", "هو" or "هي". The app only ever calls someone a
+father when exactly one of their child's recorded parents is a man - it does
+not conclude it from the other parent being a woman.
+
+That is enough for three things. The family-name field offers the names
+already used, most used first, with spellings that differ only by case or
+accent counted as one; and the father's family name - or failing that each
+parent's - as a chip to take in one tap. A child created from a father's
+page starts out with his family name. And in Arabic, a name is followed by
+its nasab read up the father's line: «حمزة بن أحمد بن محمد», `bint` for a
+daughter. `paternalLine` and `formatNasab` in `graph/` are plain Kotlin and
+stop at a loop as well as at the end of what is known.
+
+### Three languages
+
+English, French and Arabic, Arabic right to left. French and Arabic agree
+almost every word with someone's gender, so the tie picker and the worked-out
+relations each have a man's, a woman's and a neutral form, the last used
+whenever the gender is not known. Arabic also names which side a relation is
+on - an uncle is عم on the father's side and خال on the mother's, a cousin
+ابن العم or بنت الخالة - so an implied relation carries the gender of the parent
+it comes down through (`parentLineOf`). In English and French those names
+simply point back at the plain word.
+
+Settings → Language picks one; from Android 13 that is the same setting as
+the system's own per-app language. Counts are formatted with `%1$s`, not
+`%1$d`, so Arabic does not switch to Arabic-Indic digits next to dates that
+are always in Western ones.
+
 ### Laying out a family
 
 Two rules, in order: a couple is one block, so partners are never split up by
@@ -98,6 +131,16 @@ corner to resize it, and the change is written back as soon as you let go.
 corner, stopping it at the edges of the picture, working out where a fitted image
 actually landed inside the view - and being plain Kotlin, all of it is covered by
 ordinary JVM tests rather than by poking at a phone.
+
+Phone cameras usually store a portrait sideways with an EXIF tag saying which
+way up it goes. Every decode in `data/Images.kt` honours that tag. Tags stay
+stored against the file's own pixels, as they always were, and are turned to
+match the upright picture in the view models (`CropBox.upright`/`stored`), so
+nothing tagged before had to move. Cutting a face out reads only that region
+of the file. A person's or an event's photo is copied in upright, at most
+2048 pixels a side, without the camera's EXIF, and a person's is then framed:
+a square dragged onto the face, rather than whatever the middle of the
+picture happened to be.
 
 A rectangle under two per cent of the picture each way is refused, because a stray
 tap on a photograph should not silently become a tag. Deleting a file, or a
@@ -169,6 +212,9 @@ Both directions of each tie appear, sharing their `pairId`. Restoring matches on
 `id`, so restoring the same file twice leaves one copy rather than two, and a row
 that cannot be read is skipped rather than failing the whole restore.
 
-Version 2 added `documents` and `documentTags`. A version 1 file simply has
+Version 2 added `documents` and `documentTags`, version 3 `facts`, version 4
+`events`, `eventAttendees` and `eventPhotos`, and version 5 a person's
+`gender` (`"MAN"`, `"WOMAN"` or empty) and an event's `kind` (`"WEDDING"`,
+`"TRIP"`, … or empty). A version 1 file simply has
 neither and still restores, which is why every reader is written to find nothing
 rather than to fail.
