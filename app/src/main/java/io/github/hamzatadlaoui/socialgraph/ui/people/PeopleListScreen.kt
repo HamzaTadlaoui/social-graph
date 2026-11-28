@@ -32,11 +32,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.res.booleanResource
-import androidx.compose.material.icons.filled.Cake
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.ui.res.pluralStringResource
-import androidx.compose.ui.res.stringArrayResource
-import io.github.hamzatadlaoui.socialgraph.model.UpcomingBirthday
 import io.github.hamzatadlaoui.socialgraph.R
 import io.github.hamzatadlaoui.socialgraph.ui.firstName
 import io.github.hamzatadlaoui.socialgraph.ui.name
@@ -59,7 +54,6 @@ fun PeopleListScreen(
     val query by viewModel.query.collectAsStateWithLifecycle()
     val people by viewModel.people.collectAsStateWithLifecycle()
     val lineages by viewModel.lineages.collectAsStateWithLifecycle()
-    val birthdays by viewModel.birthdays.collectAsStateWithLifecycle()
     val showNasab = booleanResource(R.bool.show_nasab)
     val ibn = stringResource(R.string.nasab_ibn)
     val bint = stringResource(R.string.nasab_bint)
@@ -98,11 +92,6 @@ fun PeopleListScreen(
                 EmptyPeople(searching = query.isNotBlank())
             } else {
                 LazyColumn {
-                    if (query.isBlank() && birthdays.isNotEmpty()) {
-                        item(key = "birthdays") {
-                            Birthdays(birthdays, photos, onOpenPerson)
-                        }
-                    }
                     items(people, key = { it.id }) { person ->
                         val nasab = if (showNasab) {
                             formatNasab(
@@ -154,63 +143,6 @@ private fun PersonRow(person: PersonEntity, nasab: String, photos: PhotoStore, o
         }
     }
 }
-
-/** Whose birthday is coming up, soonest first - today's in amber, the way the app marks what wants attention. */
-@Composable
-private fun Birthdays(
-    birthdays: List<Pair<PersonEntity, UpcomingBirthday>>,
-    photos: PhotoStore,
-    onOpenPerson: (String) -> Unit,
-) {
-    val months = stringArrayResource(R.array.months)
-    Column(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-        Text(
-            text = stringResource(R.string.birthdays_title),
-            style = MaterialTheme.typography.titleSmall,
-            color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-        )
-        for ((person, birthday) in birthdays.take(BIRTHDAYS_SHOWN)) {
-            val today = birthday.daysAway == 0
-            val whenText = when (birthday.daysAway) {
-                0 -> stringResource(R.string.birthday_today)
-                1 -> stringResource(R.string.birthday_tomorrow)
-                else -> pluralStringResource(R.plurals.birthday_in_days, birthday.daysAway, birthday.daysAway)
-            }
-            val line = listOfNotNull(
-                whenText,
-                "${birthday.on.day} ${months.getOrElse(birthday.on.month - 1) { "" }}",
-                birthday.turning?.let { stringResource(R.string.birthday_turns, it) },
-            ).joinToString(" · ")
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { onOpenPerson(person.id) }
-                    .padding(horizontal = 16.dp, vertical = 6.dp),
-            ) {
-                Icon(
-                    Icons.Default.Cake,
-                    contentDescription = null,
-                    tint = if (today) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Avatar(name = person.name(), photo = person.photo, photos = photos, size = 32.dp)
-                Column {
-                    Text(person.name(), style = MaterialTheme.typography.bodyLarge)
-                    Text(
-                        text = line,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = if (today) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-        }
-        HorizontalDivider(modifier = Modifier.padding(top = 4.dp))
-    }
-}
-
-private const val BIRTHDAYS_SHOWN = 5
 
 @Composable
 private fun EmptyPeople(searching: Boolean) {

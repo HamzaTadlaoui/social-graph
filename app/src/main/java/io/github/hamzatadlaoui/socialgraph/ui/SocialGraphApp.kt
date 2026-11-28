@@ -3,7 +3,7 @@ package io.github.hamzatadlaoui.socialgraph.ui
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountTree
-import androidx.compose.material.icons.filled.Event
+import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.Hub
@@ -108,7 +108,7 @@ private val tabs = listOf(
     Tab(Routes.PEOPLE, R.string.tab_people, Icons.Default.Group),
     Tab(Routes.GRAPH, R.string.tab_graph, Icons.Default.Hub),
     Tab(Routes.FAMILY, R.string.tab_family, Icons.Default.AccountTree),
-    Tab(Routes.EVENTS, R.string.tab_events, Icons.Default.Event),
+    Tab(Routes.EVENTS, R.string.tab_calendar, Icons.Default.CalendarMonth),
     Tab(Routes.FILES, R.string.tab_files, Icons.Default.Folder),
 )
 
@@ -322,7 +322,9 @@ private fun AppNavigation(container: AppContainer) {
                 )
                 EventsScreen(
                     viewModel = viewModel,
+                    photos = container.photos,
                     onOpenEvent = { id -> navController.navigate(Routes.event(id)) },
+                    onOpenPerson = { id -> navController.navigate(Routes.profile(id)) },
                     onOpenTimeline = { navController.navigate(Routes.timeline()) },
                 )
             }

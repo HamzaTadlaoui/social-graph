@@ -32,7 +32,6 @@
     <string name="delete_person_title">Supprimer %1$s ?</string>
     <string name="delete_person_body">Ses relations disparaissent avec. Impossible d’annuler.</string>
     <string name="unknown">Inconnue</string>
-    <string name="not_set">Non renseigné</string>
     <string name="born_on">Naissance : %1$s</string>
     <string name="add_relationship">Ajouter une relation</string>
     <string name="remove_relationship">Retirer la relation</string>
@@ -110,6 +109,8 @@
         <item>novembre</item>
         <item>décembre</item>
     </string-array>
+    <string name="graph_everyone">Voir tout le monde</string>
+    <string name="graph_close_up">Revenir au plan rapproché</string>
     <string name="filter_ties">Filtrer</string>
     <string name="filter_all">Tous les liens</string>
     <string name="filter_family">Famille seulement</string>
@@ -210,7 +211,6 @@
         <item quantity="many">%1$d de personnes</item>
         <item quantity="other">%1$d personnes</item>
     </plurals>
-    <string name="search_events">Rechercher un événement</string>
     <string name="add_event">Ajouter un événement</string>
     <string name="field_title">Titre</string>
     <string name="field_location">Lieu</string>
@@ -417,7 +417,6 @@
     <string name="remove_from_event">Retirer de l’événement</string>
     <string name="remove_from_event_title">Retirer cette photo de l’événement ?</string>
     <string name="remove_from_event_body">Elle reste dans Fichiers, avec toutes les personnes identifiées dessus.</string>
-    <string name="birthdays_title">À venir</string>
     <string name="birthday_today">Aujourd’hui</string>
     <string name="birthday_tomorrow">Demain</string>
     <string name="birthday_turns">aura %1$s ans</string>
@@ -426,16 +425,15 @@
         <item quantity="many">Dans %1$s de jours</item>
         <item quantity="other">Dans %1$s jours</item>
     </plurals>
-    <string name="reminders">Rappels d’anniversaire</string>
-    <string name="reminders_hint">Une notification le matin de chaque anniversaire. L’écran de verrouillage dit seulement qu’il y en a un, pas de qui.</string>
+    <string name="reminders">Rappels</string>
+    <string name="reminders_hint">Une notification le matin de chaque anniversaire et de chaque date importante. L’écran de verrouillage dit seulement qu’il y en a une, pas de qui.</string>
     <string name="reminders_need_permission">Les notifications sont désactivées pour cette application : elle n’a aucun moyen de vous le rappeler.</string>
-    <string name="reminder_channel">Anniversaires</string>
-    <string name="reminder_channel_hint">Le matin de l’anniversaire de quelqu’un</string>
-    <string name="reminder_one">Anniversaire de %1$s</string>
+    <string name="reminder_channel">Dates importantes</string>
+    <string name="reminder_channel_hint">Le matin d’un anniversaire ou d’une autre date importante</string>
     <plurals name="reminder_count">
-        <item quantity="one">%1$s anniversaire aujourd’hui</item>
-        <item quantity="many">%1$s d’anniversaires aujourd’hui</item>
-        <item quantity="other">%1$s anniversaires aujourd’hui</item>
+        <item quantity="one">%1$s date importante aujourd’hui</item>
+        <item quantity="many">%1$s de dates importantes aujourd’hui</item>
+        <item quantity="other">%1$s dates importantes aujourd’hui</item>
     </plurals>
     <string name="timeline">Chronologie</string>
     <string name="timeline_of">Chronologie : %1$s</string>
@@ -495,4 +493,64 @@
         <item quantity="many">Proposer à nouveau les %1$s de contacts masqués</item>
         <item quantity="other">Proposer à nouveau les %1$s contacts masqués</item>
     </plurals>
+
+    <!-- Dates importantes : l’onglet Calendrier, les dates d’une personne, les dates d’un lien. -->
+    <string name="tab_calendar">Calendrier</string>
+    <string name="search_calendar">Chercher des dates et des événements</string>
+    <string name="calendar_coming_up">À venir</string>
+    <string name="calendar_nothing">Rien à venir pour l’instant. Les anniversaires, les dates de mariage et les dates ajoutées sur la page de quelqu’un s’afficheront ici.</string>
+    <string name="calendar_nothing_found">Aucune date ne correspond.</string>
+    <string name="calendar_all_events">Tous les événements</string>
+    <string name="occasion_every_year">Chaque année</string>
+    <string name="every_year_hint">Revient dans le calendrier à cette date chaque année</string>
+    <string name="occasion_pair">%1$s et %2$s</string>
+    <string name="occasion_birthday">Anniversaire</string>
+    <string name="occasion_died">Anniversaire de décès</string>
+    <string name="occasion_wedding">Anniversaire de mariage</string>
+    <string name="occasion_engagement">Anniversaire de fiançailles</string>
+    <string name="occasion_together">Ensemble depuis ce jour</string>
+    <string name="occasion_friends">Amitié depuis ce jour</string>
+    <string name="occasion_work">Collègues depuis ce jour</string>
+    <string name="occasion_since">Depuis ce jour</string>
+    <plurals name="occasion_years">
+        <item quantity="one">%1$s an</item>
+        <item quantity="many">%1$s d’ans</item>
+        <item quantity="other">%1$s ans</item>
+    </plurals>
+    <plurals name="occasion_years_ago">
+        <item quantity="one">il y a %1$s an</item>
+        <item quantity="many">il y a %1$s d’ans</item>
+        <item quantity="other">il y a %1$s ans</item>
+    </plurals>
+    <string name="personal_info_empty">Rien d’autre pour l’instant. Le crayon en haut ajoute un surnom, une date de naissance, une adresse et plus encore.</string>
+    <string name="person_dates_title">Dates importantes</string>
+    <string name="add_person_date">Ajouter une date</string>
+    <string name="edit_person_date">Modifier cette date</string>
+    <string name="delete_person_date">Supprimer cette date</string>
+    <string name="person_date_label">Ce que c’est</string>
+    <string name="person_date_label_hint">Première rencontre, diplôme, Hajj…</string>
+    <plurals name="age_years">
+        <item quantity="one">%1$s an</item>
+        <item quantity="many">%1$s d’ans</item>
+        <item quantity="other">%1$s ans</item>
+    </plurals>
+    <string name="profile_born">naissance : %1$s</string>
+    <string name="profile_died">décès : %1$s</string>
+    <string name="tie_since">depuis %1$s</string>
+    <string name="tie_until">jusqu’à %1$s</string>
+    <string name="tie_actions">Plus sur ce lien</string>
+    <string name="tie_set_dates">Indiquer les dates</string>
+    <string name="tie_dates_title">Les dates, avec %1$s</string>
+    <string name="field_since">Depuis</string>
+    <string name="field_until">Jusqu’à, si c’est fini</string>
+    <string name="tie_dates_hint">Le jour où ce lien a commencé revient chaque année dans le calendrier : un mariage, des fiançailles, une amitié.</string>
+    <string-array name="weekdays_short">
+        <item>lun.</item>
+        <item>mar.</item>
+        <item>mer.</item>
+        <item>jeu.</item>
+        <item>ven.</item>
+        <item>sam.</item>
+        <item>dim.</item>
+    </string-array>
 </resources>

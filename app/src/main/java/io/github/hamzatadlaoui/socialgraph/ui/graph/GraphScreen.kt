@@ -38,6 +38,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.material.icons.filled.ZoomIn
+import androidx.compose.material.icons.filled.ZoomOutMap
+import kotlin.math.abs
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -93,6 +97,10 @@ fun GraphScreen(
     var pan by remember { mutableStateOf(Offset.Zero) }
     var selected by remember { mutableStateOf<String?>(null) }
     var filterOpen by remember { mutableStateOf(false) }
+    var canvasSize by remember { mutableStateOf(Size.Zero) }
+    // The board is drawn bigger than the screen on purpose, so names do not
+    // pile up; "everyone" pulls back far enough to see the whole of it once.
+    var overview by remember { mutableStateOf(false) }
 
     // Faces on the board, as the game does it. Decoded at the size a node is
     // actually drawn, not at the size the camera took them.
@@ -130,6 +138,22 @@ fun GraphScreen(
                         ) {
                             Icon(Icons.AutoMirrored.Filled.Undo, stringResource(R.string.uncentre))
                         }
+                    }
+                    IconButton(
+                        onClick = {
+                            if (overview) {
+                                scale = 1f
+                            } else {
+                                scale = fitScale(state.nodes.map { it.at }, canvasSize)
+                            }
+                            pan = Offset.Zero
+                            overview = !overview
+                        },
+                    ) {
+                        Icon(
+                            if (overview) Icons.Default.ZoomIn else Icons.Default.ZoomOutMap,
+                            stringResource(if (overview) R.string.graph_close_up else R.string.graph_everyone),
+                        )
                     }
                     Box {
                         IconButton(onClick = { filterOpen = true }) {
@@ -197,9 +221,10 @@ fun GraphScreen(
                 Canvas(
                     modifier = Modifier
                         .fillMaxSize()
+                        .onSizeChanged { canvasSize = it.toSize() }
                         .pointerInput(Unit) {
                             detectTransformGestures { _, panChange, zoom, _ ->
-                                scale = (scale * zoom).coerceIn(0.4f, 4f)
+                                scale = (scale * zoom).coerceIn(MIN_SCALE, 4f)
                                 pan += panChange
                             }
                         }
@@ -378,6 +403,28 @@ private fun Size.ringRadii() = Radii(
     x = width / 2f * 0.88f * SPACING_BOOST,
     y = height / 2f * 0.88f * SPACING_BOOST,
 )
+
+/**
+ * The zoom at which every node fits on a [canvas] this size, with a margin
+ * for the name plates; never closer than the usual view, never further out
+ * than the pinch allows.
+ */
+private fun fitScale(places: List<Point>, canvas: Size): Float {
+    if (places.isEmpty() || canvas.width <= 0f || canvas.height <= 0f) return 1f
+    val radii = canvas.ringRadii()
+    val reachX = places.maxOf { abs(it.x) } * radii.x
+    val reachY = places.maxOf { abs(it.y) } * radii.y
+    val roomX = canvas.width / 2f * FIT_ROOM
+    val roomY = canvas.height / 2f * FIT_ROOM
+    val fit = minOf(if (reachX > 0f) roomX / reachX else 1f, if (reachY > 0f) roomY / reachY else 1f)
+    return fit.coerceIn(MIN_SCALE, 1f)
+}
+
+/** The share of half the screen the outermost node may reach out to when fitting, leaving room for its name. */
+private const val FIT_ROOM = 0.8f
+
+/** As far out as pinching goes: far enough to see a whole large network at once. */
+private const val MIN_SCALE = 0.15f
 
 /** Unit-ellipse place to a pixel on screen, after the user's pan and zoom. */
 private fun Point.toScreen(centre: Offset, radii: Radii, scale: Float, pan: Offset) = Offset(

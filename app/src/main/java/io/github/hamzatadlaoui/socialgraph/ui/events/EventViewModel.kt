@@ -79,6 +79,8 @@ class EventViewModel(
         private set
     var description by mutableStateOf("")
         private set
+    var yearly by mutableStateOf(false)
+        private set
 
     /** The row as it was read, so writing the draft back keeps what the draft does not hold. */
     private var loaded: EventEntity? = null
@@ -95,6 +97,7 @@ class EventViewModel(
             dateText = found.date.store()
             location = found.location
             description = found.description
+            yearly = found.yearly
         }
     }
 
@@ -140,6 +143,7 @@ class EventViewModel(
                 date = FuzzyDate.parse(dateText),
                 location = location,
                 description = description,
+                yearly = yearly,
             )
         }
         viewModelScope.launch {
@@ -162,6 +166,11 @@ class EventViewModel(
 
     fun onDateChange(text: String) {
         dateText = text
+        saveDraft()
+    }
+
+    fun onYearlyChange(value: Boolean) {
+        yearly = value
         saveDraft()
     }
 

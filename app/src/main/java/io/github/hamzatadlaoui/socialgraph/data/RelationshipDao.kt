@@ -4,6 +4,7 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.Query
 import androidx.room.Upsert
+import io.github.hamzatadlaoui.socialgraph.model.FuzzyDate
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -30,6 +31,10 @@ interface RelationshipDao {
 
     @Upsert
     suspend fun upsertAll(relationships: List<RelationshipEntity>)
+
+    /** Dates a tie - "married on", "friends since" - on both of its rows at once. */
+    @Query("UPDATE relationships SET start = :start, `end` = :end WHERE pairId = :pairId")
+    suspend fun setDates(pairId: String, start: FuzzyDate, end: FuzzyDate)
 
     /** Removes a tie from both people at once. */
     @Query("DELETE FROM relationships WHERE pairId = :pairId")

@@ -37,7 +37,6 @@
     <string name="delete_person_body">Their relationships go with them. This cannot be undone.</string>
 
     <string name="unknown">Unknown</string>
-    <string name="not_set">Not set</string>
     <string name="born_on">Born %1$s</string>
     <string name="add_relationship">Add relationship</string>
     <string name="remove_relationship">Remove relationship</string>
@@ -125,6 +124,8 @@
         <item>December</item>
     </string-array>
 
+    <string name="graph_everyone">Show everyone</string>
+    <string name="graph_close_up">Back to close up</string>
     <string name="filter_ties">Filter</string>
     <string name="filter_all">All ties</string>
     <string name="filter_family">Family only</string>
@@ -232,7 +233,6 @@
     </plurals>
 
     <!-- A real occasion - a date, a place, who was there, photos of it. -->
-    <string name="search_events">Search events</string>
     <string name="add_event">Add event</string>
     <string name="field_title">Title</string>
     <string name="field_location">Location</string>
@@ -474,7 +474,6 @@
     <string name="remove_from_event_body">It stays in Files, with everyone tagged in it.</string>
 
     <!-- Birthdays coming up, at the top of the people list. -->
-    <string name="birthdays_title">Coming up</string>
     <string name="birthday_today">Today</string>
     <string name="birthday_tomorrow">Tomorrow</string>
     <string name="birthday_turns">turns %1$s</string>
@@ -484,15 +483,14 @@
     </plurals>
 
     <!-- Birthday reminders: a notification on the morning of the day. -->
-    <string name="reminders">Birthday reminders</string>
-    <string name="reminders_hint">A notification on the morning of each birthday. The lock screen only says there is one, not whose.</string>
+    <string name="reminders">Reminders</string>
+    <string name="reminders_hint">A notification on the morning of each birthday, anniversary and important date. The lock screen only says there is one, not whose.</string>
     <string name="reminders_need_permission">Notifications are off for this app, so it has no way to remind you.</string>
-    <string name="reminder_channel">Birthdays</string>
-    <string name="reminder_channel_hint">On the morning of someone\'s birthday</string>
-    <string name="reminder_one">%1$s\'s birthday</string>
+    <string name="reminder_channel">Important dates</string>
+    <string name="reminder_channel_hint">On the morning of a birthday or another important date</string>
     <plurals name="reminder_count">
-        <item quantity="one">A birthday today</item>
-        <item quantity="other">%1$s birthdays today</item>
+        <item quantity="one">An important date today</item>
+        <item quantity="other">%1$s important dates today</item>
     </plurals>
 
     <!-- The timeline. -->
@@ -557,4 +555,61 @@
         <item quantity="one">Suggest %1$s hidden contact again</item>
         <item quantity="other">Suggest %1$s hidden contacts again</item>
     </plurals>
+
+    <!-- Important dates: the Calendar tab, a person's own dates, the dates of a tie. -->
+    <string name="tab_calendar">Calendar</string>
+    <string name="search_calendar">Search dates and events</string>
+    <string name="calendar_coming_up">Coming up</string>
+    <string name="calendar_nothing">Nothing coming up yet. Birthdays, wedding days and the dates you add on someone\'s page will show here.</string>
+    <string name="calendar_nothing_found">No date matches that.</string>
+    <string name="calendar_all_events">All events</string>
+    <string name="occasion_every_year">Every year</string>
+    <string name="every_year_hint">Comes back on the Calendar on this day each year</string>
+    <string name="occasion_pair">%1$s &amp; %2$s</string>
+    <string name="occasion_birthday">Birthday</string>
+    <string name="occasion_died">Died on this day</string>
+    <string name="occasion_wedding">Wedding anniversary</string>
+    <string name="occasion_engagement">Engaged on this day</string>
+    <string name="occasion_together">Together since this day</string>
+    <string name="occasion_friends">Friends since this day</string>
+    <string name="occasion_work">Working together since this day</string>
+    <string name="occasion_since">Since this day</string>
+    <plurals name="occasion_years">
+        <item quantity="one">%1$s year</item>
+        <item quantity="other">%1$s years</item>
+    </plurals>
+    <plurals name="occasion_years_ago">
+        <item quantity="one">%1$s year ago</item>
+        <item quantity="other">%1$s years ago</item>
+    </plurals>
+    <string name="personal_info_empty">Nothing else recorded yet. The pencil at the top adds a nickname, a birth date, an address and more.</string>
+    <string name="person_dates_title">Important dates</string>
+    <string name="add_person_date">Add a date</string>
+    <string name="edit_person_date">Change this date</string>
+    <string name="delete_person_date">Delete this date</string>
+    <string name="person_date_label">What it is</string>
+    <string name="person_date_label_hint">First met, graduated, Hajj…</string>
+    <plurals name="age_years">
+        <item quantity="one">%1$s year old</item>
+        <item quantity="other">%1$s years old</item>
+    </plurals>
+    <string name="profile_born">born %1$s</string>
+    <string name="profile_died">died %1$s</string>
+    <string name="tie_since">since %1$s</string>
+    <string name="tie_until">until %1$s</string>
+    <string name="tie_actions">More about this tie</string>
+    <string name="tie_set_dates">Set the dates</string>
+    <string name="tie_dates_title">When, with %1$s</string>
+    <string name="field_since">Since</string>
+    <string name="field_until">Until, if it ended</string>
+    <string name="tie_dates_hint">The day it began comes back on the Calendar every year: a wedding, an engagement, a friendship.</string>
+    <string-array name="weekdays_short">
+        <item>Mon</item>
+        <item>Tue</item>
+        <item>Wed</item>
+        <item>Thu</item>
+        <item>Fri</item>
+        <item>Sat</item>
+        <item>Sun</item>
+    </string-array>
 </resources>

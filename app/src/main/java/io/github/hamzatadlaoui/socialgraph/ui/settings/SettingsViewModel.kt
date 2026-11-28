@@ -88,6 +88,7 @@ class SettingsViewModel(
             val (documents, tags) = repository.documentSnapshot()
             val facts = repository.factSnapshot()
             val (events, attendees, eventPhotos) = repository.eventSnapshot()
+            val personDates = repository.personDateSnapshot()
             val wrote = withContext(Dispatchers.IO) {
                 runCatching {
                     context.contentResolver.openOutputStream(target)?.use { raw ->
@@ -96,7 +97,7 @@ class SettingsViewModel(
                         val out = if (password != null) SealedBackup.seal(raw, password) else raw
                         Backup.write(
                             out, people, relationships, photos, documents, tags, files, facts,
-                            events, attendees, eventPhotos,
+                            events, attendees, eventPhotos, personDates,
                         )
                     } ?: return@runCatching false
                     true
@@ -143,6 +144,7 @@ class SettingsViewModel(
             // Documents after people: a tag needs both ends to exist already.
             repository.restoreDocuments(restored.documents, restored.tags)
             repository.restoreFacts(restored.facts)
+            repository.restorePersonDates(restored.personDates)
             // Events after people, for the same reason an attendee needs both
             // ends to exist already.
             repository.restoreEvents(restored.events, restored.attendees, restored.eventPhotos)

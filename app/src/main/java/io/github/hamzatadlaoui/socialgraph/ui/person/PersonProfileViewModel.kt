@@ -8,7 +8,9 @@ import io.github.hamzatadlaoui.socialgraph.data.DocumentTagEntity
 import io.github.hamzatadlaoui.socialgraph.data.EventEntity
 import io.github.hamzatadlaoui.socialgraph.data.FactEntity
 import io.github.hamzatadlaoui.socialgraph.data.PeopleRepository
+import io.github.hamzatadlaoui.socialgraph.data.PersonDateEntity
 import io.github.hamzatadlaoui.socialgraph.data.PhotoStore
+import io.github.hamzatadlaoui.socialgraph.model.FuzzyDate
 import io.github.hamzatadlaoui.socialgraph.graph.Edge
 import io.github.hamzatadlaoui.socialgraph.graph.Kinship
 import io.github.hamzatadlaoui.socialgraph.graph.PeopleGraph
@@ -232,6 +234,34 @@ class PersonProfileViewModel(
 
     fun unlink(tie: Tie) {
         viewModelScope.launch { repository.unlink(tie.relationship) }
+    }
+
+    /** When a tie began and, if it has, ended - typed the way every date in the app is. */
+    fun setTieDates(tie: Tie, start: String, end: String) {
+        viewModelScope.launch {
+            repository.setTieDates(tie.relationship, FuzzyDate.parse(start), FuzzyDate.parse(end))
+        }
+    }
+
+    /** This person's own dates beyond birth and death, in the order they happened. */
+    val dates: StateFlow<List<PersonDateEntity>> = repository.datesOf(personId)
+        .map { list -> list.sortedWith(compareBy({ it.date.year ?: Int.MAX_VALUE }, { it.date.month ?: 0 }, { it.date.day ?: 0 })) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    /** Adds one, or changes [id]. Nothing is saved without both what it is and a date. */
+    fun saveDate(id: String?, label: String, date: String, yearly: Boolean) {
+        val parsed = FuzzyDate.parse(date)
+        if (label.isBlank() || !parsed.isKnown) return
+        viewModelScope.launch {
+            val existing = id?.let { wanted -> dates.value.firstOrNull { it.id == wanted } }
+            val row = existing?.copy(label = label.trim(), date = parsed, yearly = yearly)
+                ?: PersonDateEntity(personId = personId, label = label.trim(), date = parsed, yearly = yearly)
+            repository.savePersonDate(row)
+        }
+    }
+
+    fun deleteDate(id: String) {
+        viewModelScope.launch { repository.deletePersonDate(id) }
     }
 
     /**

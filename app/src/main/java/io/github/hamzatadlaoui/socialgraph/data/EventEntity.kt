@@ -23,6 +23,8 @@ data class EventEntity(
     val location: String = "",
     val description: String = "",
     val addedAt: Long = 0L,
+    /** Comes back every year on the Calendar - an anniversary, a family gathering on the same day. */
+    val yearly: Boolean = false,
 ) {
     /**
      * Nothing has been said about it yet - what an event is straight after

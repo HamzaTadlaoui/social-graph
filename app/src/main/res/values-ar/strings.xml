@@ -32,7 +32,6 @@
     <string name="delete_person_title">حذف %1$s؟</string>
     <string name="delete_person_body">ستُحذف علاقاته معه. لا يمكن التراجع عن ذلك.</string>
     <string name="unknown">غير معروف</string>
-    <string name="not_set">غير محدد</string>
     <string name="born_on">الولادة: %1$s</string>
     <string name="add_relationship">إضافة علاقة</string>
     <string name="remove_relationship">إزالة العلاقة</string>
@@ -110,6 +109,8 @@
         <item>نوفمبر</item>
         <item>ديسمبر</item>
     </string-array>
+    <string name="graph_everyone">عرض الجميع</string>
+    <string name="graph_close_up">العودة إلى العرض القريب</string>
     <string name="filter_ties">تصفية</string>
     <string name="filter_all">كل العلاقات</string>
     <string name="filter_family">العائلة فقط</string>
@@ -219,7 +220,6 @@
         <item quantity="many">%1$s شخصًا</item>
         <item quantity="other">%1$s شخص</item>
     </plurals>
-    <string name="search_events">ابحث في المناسبات</string>
     <string name="add_event">إضافة مناسبة</string>
     <string name="field_title">العنوان</string>
     <string name="field_location">المكان</string>
@@ -429,7 +429,6 @@
     <string name="remove_from_event">إزالة من المناسبة</string>
     <string name="remove_from_event_title">إزالة هذه الصورة من المناسبة؟</string>
     <string name="remove_from_event_body">تبقى في الملفات، مع كل من حُدِّد فيها.</string>
-    <string name="birthdays_title">قريبًا</string>
     <string name="birthday_today">اليوم</string>
     <string name="birthday_tomorrow">غدًا</string>
     <string name="birthday_turns">العمر %1$s</string>
@@ -441,19 +440,18 @@
         <item quantity="many">بعد %1$s يومًا</item>
         <item quantity="other">بعد %1$s يوم</item>
     </plurals>
-    <string name="reminders">التذكير بأعياد الميلاد</string>
-    <string name="reminders_hint">إشعار في صباح كل عيد ميلاد. لا تقول شاشة القفل إلا إن هناك عيد ميلاد، لا لمن.</string>
+    <string name="reminders">التذكيرات</string>
+    <string name="reminders_hint">إشعار في صباح كل عيد ميلاد وكل ذكرى وكل تاريخ مهم. لا تقول شاشة القفل إلا إن هناك تاريخًا، لا لمن.</string>
     <string name="reminders_need_permission">الإشعارات متوقفة لهذا التطبيق، فلا سبيل له إلى تذكيرك.</string>
-    <string name="reminder_channel">أعياد الميلاد</string>
-    <string name="reminder_channel_hint">في صباح عيد ميلاد أحدهم</string>
-    <string name="reminder_one">عيد ميلاد %1$s</string>
+    <string name="reminder_channel">تواريخ مهمة</string>
+    <string name="reminder_channel_hint">في صباح عيد ميلاد أو تاريخ مهم آخر</string>
     <plurals name="reminder_count">
-        <item quantity="zero">لا أعياد ميلاد اليوم</item>
-        <item quantity="one">عيد ميلاد اليوم</item>
-        <item quantity="two">عيدا ميلاد اليوم</item>
-        <item quantity="few">%1$s أعياد ميلاد اليوم</item>
-        <item quantity="many">%1$s عيد ميلاد اليوم</item>
-        <item quantity="other">%1$s عيد ميلاد اليوم</item>
+        <item quantity="zero">لا تواريخ مهمة اليوم</item>
+        <item quantity="one">تاريخ مهم اليوم</item>
+        <item quantity="two">تاريخان مهمان اليوم</item>
+        <item quantity="few">%1$s تواريخ مهمة اليوم</item>
+        <item quantity="many">%1$s تاريخًا مهمًا اليوم</item>
+        <item quantity="other">%1$s تاريخ مهم اليوم</item>
     </plurals>
     <string name="timeline">الخط الزمني</string>
     <string name="timeline_of">الخط الزمني: %1$s</string>
@@ -522,4 +520,73 @@
         <item quantity="many">اقتراح %1$s جهة اتصال مخفية من جديد</item>
         <item quantity="other">اقتراح %1$s جهة اتصال مخفية من جديد</item>
     </plurals>
+
+    <!-- التواريخ المهمة: تبويب التقويم، وتواريخ الشخص، وتواريخ العلاقة. -->
+    <string name="tab_calendar">التقويم</string>
+    <string name="search_calendar">البحث في التواريخ والمناسبات</string>
+    <string name="calendar_coming_up">قريبًا</string>
+    <string name="calendar_nothing">لا شيء قريبًا بعد. ستظهر هنا أعياد الميلاد وتواريخ الزواج والتواريخ التي تضيفها في صفحة أي شخص.</string>
+    <string name="calendar_nothing_found">لا يوجد تاريخ مطابق.</string>
+    <string name="calendar_all_events">كل المناسبات</string>
+    <string name="occasion_every_year">كل سنة</string>
+    <string name="every_year_hint">يعود إلى التقويم في هذا اليوم من كل سنة</string>
+    <string name="occasion_pair">%1$s و%2$s</string>
+    <string name="occasion_birthday">عيد ميلاد</string>
+    <string name="occasion_died">ذكرى الوفاة</string>
+    <string name="occasion_wedding">ذكرى الزواج</string>
+    <string name="occasion_engagement">ذكرى الخطوبة</string>
+    <string name="occasion_together">معًا منذ هذا اليوم</string>
+    <string name="occasion_friends">صداقة منذ هذا اليوم</string>
+    <string name="occasion_work">زمالة منذ هذا اليوم</string>
+    <string name="occasion_since">منذ هذا اليوم</string>
+    <plurals name="occasion_years">
+        <item quantity="zero">%1$s سنة</item>
+        <item quantity="one">سنة واحدة</item>
+        <item quantity="two">سنتان</item>
+        <item quantity="few">%1$s سنوات</item>
+        <item quantity="many">%1$s سنة</item>
+        <item quantity="other">%1$s سنة</item>
+    </plurals>
+    <plurals name="occasion_years_ago">
+        <item quantity="zero">منذ %1$s سنة</item>
+        <item quantity="one">منذ سنة</item>
+        <item quantity="two">منذ سنتين</item>
+        <item quantity="few">منذ %1$s سنوات</item>
+        <item quantity="many">منذ %1$s سنة</item>
+        <item quantity="other">منذ %1$s سنة</item>
+    </plurals>
+    <string name="personal_info_empty">لا شيء آخر بعد. يضيف القلم في الأعلى لقبًا وتاريخ ميلاد وعنوانًا وغير ذلك.</string>
+    <string name="person_dates_title">تواريخ مهمة</string>
+    <string name="add_person_date">إضافة تاريخ</string>
+    <string name="edit_person_date">تعديل هذا التاريخ</string>
+    <string name="delete_person_date">حذف هذا التاريخ</string>
+    <string name="person_date_label">ما هو</string>
+    <string name="person_date_label_hint">أول لقاء، التخرج، الحج…</string>
+    <plurals name="age_years">
+        <item quantity="zero">%1$s سنة</item>
+        <item quantity="one">سنة واحدة</item>
+        <item quantity="two">سنتان</item>
+        <item quantity="few">%1$s سنوات</item>
+        <item quantity="many">%1$s سنة</item>
+        <item quantity="other">%1$s سنة</item>
+    </plurals>
+    <string name="profile_born">الميلاد: %1$s</string>
+    <string name="profile_died">الوفاة: %1$s</string>
+    <string name="tie_since">منذ %1$s</string>
+    <string name="tie_until">حتى %1$s</string>
+    <string name="tie_actions">المزيد عن هذه العلاقة</string>
+    <string name="tie_set_dates">تحديد التواريخ</string>
+    <string name="tie_dates_title">التواريخ مع %1$s</string>
+    <string name="field_since">منذ</string>
+    <string name="field_until">حتى، إن انتهت</string>
+    <string name="tie_dates_hint">يعود اليوم الذي بدأت فيه هذه العلاقة إلى التقويم كل سنة: زواج، خطوبة، صداقة.</string>
+    <string-array name="weekdays_short">
+        <item>الإثنين</item>
+        <item>الثلاثاء</item>
+        <item>الأربعاء</item>
+        <item>الخميس</item>
+        <item>الجمعة</item>
+        <item>السبت</item>
+        <item>الأحد</item>
+    </string-array>
 </resources>

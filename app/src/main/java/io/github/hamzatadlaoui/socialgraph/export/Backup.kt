@@ -7,6 +7,7 @@ import io.github.hamzatadlaoui.socialgraph.data.EventAttendeeEntity
 import io.github.hamzatadlaoui.socialgraph.data.EventEntity
 import io.github.hamzatadlaoui.socialgraph.data.EventPhotoEntity
 import io.github.hamzatadlaoui.socialgraph.data.FactEntity
+import io.github.hamzatadlaoui.socialgraph.data.PersonDateEntity
 import io.github.hamzatadlaoui.socialgraph.data.PersonEntity
 import io.github.hamzatadlaoui.socialgraph.data.PhotoStore
 import io.github.hamzatadlaoui.socialgraph.data.RelationshipEntity
@@ -36,13 +37,14 @@ import java.util.zip.ZipOutputStream
  * Version 4 added `events`, `eventAttendees` and `eventPhotos`. Version 5
  * added a person's `gender` and an event's `kind`. Version 6 added a
  * person's `arabicName` and `arabicLastName`, and an event photo's
- * `documentId`, which replaces its `fileName`. A file from
+ * `documentId`, which replaces its `fileName`. Version 7 added
+ * `personDates` and an event's `yearly`. A file from
  * an earlier version simply has none of these, and still restores - which
  * is why every reader here is written to find nothing rather than to fail.
  */
 object Backup {
 
-    const val VERSION = 6
+    const val VERSION = 7
     const val JSON_ENTRY = "backup.json"
     const val PHOTOS_ENTRY = "photos/"
     const val DOCUMENTS_ENTRY = "documents/"
@@ -66,6 +68,7 @@ object Backup {
         events: List<EventEntity> = emptyList(),
         attendees: List<EventAttendeeEntity> = emptyList(),
         eventPhotos: List<EventPhotoEntity> = emptyList(),
+        personDates: List<PersonDateEntity> = emptyList(),
     ): JSONObject = JSONObject()
         .put(KEY_VERSION, VERSION)
         .put(KEY_PEOPLE, JSONArray().apply { people.forEach { put(it.toJson()) } })
@@ -76,6 +79,10 @@ object Backup {
         .put(KEY_EVENTS, JSONArray().apply { events.forEach { put(it.toJson()) } })
         .put(KEY_EVENT_ATTENDEES, JSONArray().apply { attendees.forEach { put(it.toJson()) } })
         .put(KEY_EVENT_PHOTOS, JSONArray().apply { eventPhotos.forEach { put(it.toJson()) } })
+        .put(KEY_PERSON_DATES, JSONArray().apply { personDates.forEach { put(it.toJson()) } })
+
+    fun personDatesFrom(json: JSONObject): List<PersonDateEntity> =
+        json.optJSONArray(KEY_PERSON_DATES).objects().mapNotNull { personDateFrom(it) }
 
     fun peopleFrom(json: JSONObject): List<PersonEntity> =
         json.optJSONArray(KEY_PEOPLE).objects().mapNotNull { personFrom(it) }
@@ -119,11 +126,12 @@ object Backup {
         events: List<EventEntity> = emptyList(),
         attendees: List<EventAttendeeEntity> = emptyList(),
         eventPhotos: List<EventPhotoEntity> = emptyList(),
+        personDates: List<PersonDateEntity> = emptyList(),
     ) {
         ZipOutputStream(out.buffered()).use { zip ->
             zip.putNextEntry(ZipEntry(JSON_ENTRY))
             zip.write(
-                toJson(people, relationships, documents, tags, facts, events, attendees, eventPhotos)
+                toJson(people, relationships, documents, tags, facts, events, attendees, eventPhotos, personDates)
                     .toString(2)
                     .toByteArray(),
             )
@@ -210,6 +218,7 @@ object Backup {
             events = eventsFrom(read),
             attendees = attendeesFrom(read),
             eventPhotos = eventPhotosFrom(read),
+            personDates = personDatesFrom(read),
         )
     }
 
@@ -230,6 +239,7 @@ object Backup {
         val events: List<EventEntity> = emptyList(),
         val attendees: List<EventAttendeeEntity> = emptyList(),
         val eventPhotos: List<EventPhotoEntity> = emptyList(),
+        val personDates: List<PersonDateEntity> = emptyList(),
     )
 
     private fun PersonEntity.toJson() = JSONObject()
@@ -388,6 +398,7 @@ object Backup {
         .put("location", location)
         .put("description", description)
         .put("addedAt", addedAt)
+        .put("yearly", yearly)
 
     private fun eventFrom(json: JSONObject): EventEntity? {
         val id = json.optString("id").ifEmpty { return null }
@@ -399,6 +410,28 @@ object Backup {
             location = json.optString("location"),
             description = json.optString("description"),
             addedAt = json.optLong("addedAt"),
+            yearly = json.optBoolean("yearly"),
+        )
+    }
+
+    private fun PersonDateEntity.toJson() = JSONObject()
+        .put("id", id)
+        .put("personId", personId)
+        .put("label", label)
+        .put("date", date.store())
+        .put("yearly", yearly)
+        .put("createdAt", createdAt)
+
+    private fun personDateFrom(json: JSONObject): PersonDateEntity? {
+        val id = json.optString("id").ifEmpty { return null }
+        val personId = json.optString("personId").ifEmpty { return null }
+        return PersonDateEntity(
+            id = id,
+            personId = personId,
+            label = json.optString("label"),
+            date = FuzzyDate.parse(json.optString("date")),
+            yearly = json.optBoolean("yearly", true),
+            createdAt = json.optLong("createdAt"),
         )
     }
 
@@ -449,6 +482,7 @@ object Backup {
     private const val KEY_EVENTS = "events"
     private const val KEY_EVENT_ATTENDEES = "eventAttendees"
     private const val KEY_EVENT_PHOTOS = "eventPhotos"
+    private const val KEY_PERSON_DATES = "personDates"
 
     private val DATE = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US)
 }

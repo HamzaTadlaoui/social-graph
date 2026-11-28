@@ -48,6 +48,9 @@ interface PeopleRepository {
     /** Removes a tie from both people. */
     suspend fun unlink(relationship: RelationshipEntity)
 
+    /** Dates a tie - "married on", "friends since", and when it ended - for both people at once. */
+    suspend fun setTieDates(relationship: RelationshipEntity, start: FuzzyDate, end: FuzzyDate)
+
     /** Takes the "this is you" mark off everyone except [keep]. */
     suspend fun clearMe(keep: String?)
 
@@ -105,6 +108,20 @@ interface PeopleRepository {
 
     suspend fun restoreFacts(facts: List<FactEntity>)
 
+    // A person's own dates beyond birth and death - see PersonDateEntity.
+
+    fun personDates(): Flow<List<PersonDateEntity>>
+
+    fun datesOf(personId: String): Flow<List<PersonDateEntity>>
+
+    suspend fun savePersonDate(date: PersonDateEntity): PersonDateEntity
+
+    suspend fun deletePersonDate(id: String)
+
+    suspend fun personDateSnapshot(): List<PersonDateEntity>
+
+    suspend fun restorePersonDates(dates: List<PersonDateEntity>)
+
     // Events: a real occasion, fed onto a person's profile the same way a
     // tie is - see EventEntity.
 
@@ -160,6 +177,7 @@ class RoomPeopleRepository(
     private val documents = db.documents()
     private val facts = db.facts()
     private val events = db.events()
+    private val personDates = db.personDates()
 
     override fun people(): Flow<List<PersonEntity>> = people.all()
 
@@ -220,6 +238,9 @@ class RoomPeopleRepository(
     override suspend fun unlink(relationship: RelationshipEntity) {
         relationships.deletePair(relationship.pairId)
     }
+
+    override suspend fun setTieDates(relationship: RelationshipEntity, start: FuzzyDate, end: FuzzyDate) =
+        relationships.setDates(relationship.pairId, start, end)
 
     override suspend fun clearMe(keep: String?) = people.clearMe(keep.orEmpty())
 
@@ -310,6 +331,28 @@ class RoomPeopleRepository(
             // A fact needs its person to exist, the same as a tie or a tag does.
             val known = people.snapshot().map { it.id }.toSet()
             this@RoomPeopleRepository.facts.upsertAll(facts.filter { it.personId in known })
+        }
+    }
+
+    override fun personDates(): Flow<List<PersonDateEntity>> = personDates.all()
+
+    override fun datesOf(personId: String): Flow<List<PersonDateEntity>> = personDates.datesOf(personId)
+
+    override suspend fun savePersonDate(date: PersonDateEntity): PersonDateEntity {
+        val stamped = date.copy(createdAt = if (date.createdAt == 0L) now() else date.createdAt)
+        personDates.upsert(stamped)
+        return stamped
+    }
+
+    override suspend fun deletePersonDate(id: String) = personDates.delete(id)
+
+    override suspend fun personDateSnapshot(): List<PersonDateEntity> = personDates.snapshot()
+
+    override suspend fun restorePersonDates(dates: List<PersonDateEntity>) {
+        db.withTransaction {
+            // A date needs its person to exist, the same as a fact does.
+            val known = people.snapshot().map { it.id }.toSet()
+            personDates.upsertAll(dates.filter { it.personId in known })
         }
     }
 

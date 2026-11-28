@@ -16,13 +16,18 @@ import io.github.hamzatadlaoui.socialgraph.MainActivity
 import io.github.hamzatadlaoui.socialgraph.R
 import io.github.hamzatadlaoui.socialgraph.data.PersonEntity
 import io.github.hamzatadlaoui.socialgraph.data.SocialGraphDatabase
-import io.github.hamzatadlaoui.socialgraph.model.UpcomingBirthday
-import io.github.hamzatadlaoui.socialgraph.model.upcomingBirthdays
+import io.github.hamzatadlaoui.socialgraph.model.Occasion
+import io.github.hamzatadlaoui.socialgraph.model.Occasions
+import io.github.hamzatadlaoui.socialgraph.ui.calendar.OccasionText
+import androidx.core.content.edit
 import java.util.TimeZone
 
 /**
- * A notification on the morning of someone's birthday - off unless it is
- * turned on in Settings.
+ * A notification on the morning of each date on the Calendar - a birthday,
+ * a wedding anniversary, the day someone died, a yearly event, a person's
+ * own date, an event that is today - off unless it is turned on in Settings.
+ * Still called birthday reminders inside, as it began, so a phone that had
+ * them on keeps them on.
  *
  * No library: one alarm a day, set with a half-hour window so that it needs
  * no exact-alarm permission and the phone can fold it in with whatever else
@@ -30,7 +35,7 @@ import java.util.TimeZone
  * it again after a restart, when the phone forgets every alarm.
  *
  * Nothing leaves the phone. On the lock screen the notification only says
- * how many birthdays there are today: whose is for whoever unlocks it.
+ * how many dates there are today: whose is for whoever unlocks it.
  */
 object BirthdayReminders {
 
@@ -72,16 +77,22 @@ object BirthdayReminders {
         if (!ReminderSchedule.due(now, zone, prefs.getLong(KEY_LAST, Long.MIN_VALUE), catchingUp)) return
 
         val today = ReminderSchedule.dayOf(now, zone)
-        val people = SocialGraphDatabase.get(context).people().snapshot()
-        val byId = people.associateBy { it.id }
-        val todays = upcomingBirthdays(people.map { it.id to (it.birth to it.death) }, today, within = 0)
-            .mapNotNull { birthday -> byId[birthday.personId]?.let { it to birthday } }
+        val db = SocialGraphDatabase.get(context)
+        val people = db.people().snapshot()
+        val todays = Occasions.upcoming(
+            people = people,
+            ties = db.relationships().snapshot(),
+            events = db.events().snapshot(),
+            dates = db.personDates().snapshot(),
+            today = today,
+            within = 0,
+        )
 
-        prefs.edit().putLong(KEY_LAST, today.epochDay).apply()
-        if (todays.isNotEmpty()) post(context, todays)
+        prefs.edit { putLong(KEY_LAST, today.epochDay) }
+        if (todays.isNotEmpty()) post(context, todays, people.associateBy { it.id })
     }
 
-    private fun post(context: Context, todays: List<Pair<PersonEntity, UpcomingBirthday>>) {
+    private fun post(context: Context, todays: List<Occasion>, people: Map<String, PersonEntity>) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) {
@@ -103,16 +114,17 @@ object BirthdayReminders {
         )
 
         val count = todays.size
-        val howMany = words.resources.getQuantityString(R.plurals.reminder_count, count, count)
-        fun turns(birthday: UpcomingBirthday) =
-            birthday.turning?.let { words.getString(R.string.birthday_turns, it.toString()) }
+        val howMany = words.resources.getQuantityString(R.plurals.reminder_count, count, count.toString())
+        val nameOf = { id: String -> people[id]?.shownName(arabic) }
+        fun title(occasion: Occasion) = OccasionText.title(words.resources, occasion, nameOf)
+        fun detail(occasion: Occasion) = OccasionText.detail(words.resources, occasion)
 
         val (title, text) = if (count == 1) {
-            val (person, birthday) = todays.single()
-            words.getString(R.string.reminder_one, person.shownName(arabic)) to
-                listOfNotNull(words.getString(R.string.birthday_today), turns(birthday)).joinToString(" · ")
+            val occasion = todays.single()
+            title(occasion) to
+                listOf(words.getString(R.string.birthday_today), detail(occasion)).filter { it.isNotEmpty() }.joinToString(" · ")
         } else {
-            howMany to todays.joinToString(", ") { it.first.shownName(arabic) }
+            howMany to todays.joinToString(", ") { title(it) }
         }
 
         val open = PendingIntent.getActivity(
@@ -139,8 +151,8 @@ object BirthdayReminders {
         if (count > 1) {
             builder.setStyle(
                 NotificationCompat.InboxStyle().also { style ->
-                    for ((person, birthday) in todays) {
-                        style.addLine(listOfNotNull(person.shownName(arabic), turns(birthday)).joinToString(" · "))
+                    for (occasion in todays) {
+                        style.addLine(listOf(title(occasion), detail(occasion)).filter { it.isNotEmpty() }.joinToString(" · "))
                     }
                 },
             )

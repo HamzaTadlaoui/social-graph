@@ -203,25 +203,36 @@ added are remembered by the contacts app's lookup key, which survives a
 contact being renamed. A birthday saved with no year cannot be kept, since a
 day and month alone are not a date this app holds.
 
-## Birthdays and the timeline
+## The Calendar, and the timeline
 
-The top of People lists the birthdays in the next thirty days, with the age
-each person turns when the year is known and was not marked "about" - "turns
-40" on a guessed year is a guess presented as a fact. Someone born on
-29 February has the 28th in other years. The timeline (from Events, or from a
-person's page for their life alone) is built from what is already dated -
-births, deaths, events, the start and end of a tie - so there is nothing extra
-to keep in step. `upcomingBirthdays` and `Timeline` are plain Kotlin, and the
-day arithmetic is checked against `java.time` for every day from 1600 to 2400.
+The Calendar tab holds the year ahead, a month at a time, and every event
+under it. A date goes on it once its day and month are known:
 
-Settings → Birthday reminders, off unless turned on, posts a notification on
-the morning of each birthday (`reminders/`). There is no library behind it: one
+- a birthday, with the age turned, and for someone who has died the day they
+  died instead;
+- the day a tie began - a wedding, an engagement, a friendship - set from the
+  menu at the end of the tie on a person's page, unless the tie has ended;
+- an event marked "Every year", and an event still to come;
+- a person's own dates ("First met", "Graduated"), added under Personal info,
+  each either yearly or once.
+
+The count of years is left out when the year was only "about": "turns 40" on a
+guessed year is a guess presented as a fact. Someone born on 29 February has
+the 28th in other years. `Occasions` works all of this out, in plain Kotlin;
+`OccasionText` puts it into words for the Calendar and the notification alike.
+The timeline (from the Calendar, or from a person's page for their life alone)
+is built from what is already dated - births, deaths, events, the start and end
+of a tie - so there is nothing extra to keep in step. The day arithmetic is
+checked against `java.time` for every day from 1600 to 2400.
+
+Settings → Reminders, off unless turned on, posts a notification on the
+morning of each date on the Calendar (`reminders/`). There is no library behind it: one
 alarm a day, set with a half-hour window from nine so it needs no exact-alarm
 permission, and set again each time it goes off - on the calendar, so it is
 still nine on the clock the morning the clocks change. A restart or an update
 forgets every alarm, so `BirthdayReceiver` sets it again then, and posts the
 day's reminder if nine has already passed; it is never posted twice in a day.
-On the lock screen the notification only says how many birthdays there are,
+On the lock screen the notification only says how many dates there are,
 not whose. It asks for two permissions, both used only once reminders are on:
 `POST_NOTIFICATIONS`, which Android 13 and later ask the user about at that
 moment, and `RECEIVE_BOOT_COMPLETED`. `ReminderSchedule` holds the timing and
@@ -360,7 +371,8 @@ Version 2 added `documents` and `documentTags`, version 3 `facts`, version 4
 `gender` (`"MAN"`, `"WOMAN"` or empty) and an event's `kind` (`"WEDDING"`,
 `"TRIP"`, … or empty), and version 6 a person's `arabicName` and
 `arabicLastName` and an event photo's `documentId`, which replaces its
-`fileName`. A version 1 file simply has
+`fileName`, and version 7 `personDates` (`personId`, `label`, `date`,
+`yearly`) and an event's `yearly`. A version 1 file simply has
 neither and still restores, which is why every reader is written to find nothing
 rather than to fail.
 

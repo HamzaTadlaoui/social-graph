@@ -5,6 +5,7 @@ import io.github.hamzatadlaoui.socialgraph.data.DocumentTagEntity
 import io.github.hamzatadlaoui.socialgraph.data.EventAttendeeEntity
 import io.github.hamzatadlaoui.socialgraph.data.EventEntity
 import io.github.hamzatadlaoui.socialgraph.data.FactEntity
+import io.github.hamzatadlaoui.socialgraph.data.PersonDateEntity
 import io.github.hamzatadlaoui.socialgraph.data.PersonEntity
 import io.github.hamzatadlaoui.socialgraph.data.RelationshipEntity
 import io.github.hamzatadlaoui.socialgraph.export.Backup
@@ -249,8 +250,43 @@ class BackupTest {
     }
 
     @Test
-    fun `the format version says six, now that names have an Arabic script and event photos are filed`() {
-        assertEquals(6, Backup.VERSION)
+    fun `the format version says seven, now that people have dates of their own and events can come back yearly`() {
+        assertEquals(7, Backup.VERSION)
+    }
+
+    @Test
+    fun `a person's own dates and a yearly event survive the round trip`() {
+        val met = PersonDateEntity(
+            id = "met",
+            personId = "claire",
+            label = "First met",
+            date = FuzzyDate.parse("2015-12-03"),
+            yearly = true,
+            createdAt = 1_700_000_004_000,
+        )
+        val trip = met.copy(id = "trip", label = "Trip to Fes", date = FuzzyDate.parse("2027-02"), yearly = false)
+        val eid = EventEntity(id = "eid", title = "Eid lunch", date = FuzzyDate.parse("2020-12-20"), yearly = true)
+        val read = JSONObject(
+            Backup.toJson(listOf(claire), emptyList(), events = listOf(eid), personDates = listOf(met, trip)).toString(),
+        )
+
+        assertEquals(listOf(met, trip), Backup.personDatesFrom(read))
+        assertEquals(true, Backup.eventsFrom(read).single().yearly)
+    }
+
+    @Test
+    fun `a version six backup restores with no dates of anyone's own and no yearly events`() {
+        val old = JSONObject(
+            """
+            {"version": 6,
+             "people": [{"id": "a", "displayName": "Ahmed"}],
+             "relationships": [],
+             "events": [{"id": "e", "title": "Eid", "date": "2024-04-10"}]}
+            """.trimIndent(),
+        )
+
+        assertTrue(Backup.personDatesFrom(old).isEmpty())
+        assertEquals(false, Backup.eventsFrom(old).single().yearly)
     }
 
     @Test

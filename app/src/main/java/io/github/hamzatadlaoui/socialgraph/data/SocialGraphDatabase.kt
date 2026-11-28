@@ -18,8 +18,9 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         EventEntity::class,
         EventAttendeeEntity::class,
         EventPhotoEntity::class,
+        PersonDateEntity::class,
     ],
-    version = 7,
+    version = 8,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)
@@ -34,6 +35,8 @@ abstract class SocialGraphDatabase : RoomDatabase() {
     abstract fun facts(): FactDao
 
     abstract fun events(): EventDao
+
+    abstract fun personDates(): PersonDateDao
 
     companion object {
         @Volatile
@@ -214,6 +217,36 @@ abstract class SocialGraphDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * Version 8, for the Calendar: an event can come back every year, and a
+         * person can have dates of their own beyond birth and death - one new
+         * column, starting "no" for every event already there, and one new
+         * table shaped like `facts`.
+         */
+        val MIGRATION_7_8 = object : Migration(7, 8) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `events` ADD COLUMN `yearly` INTEGER NOT NULL DEFAULT 0")
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `person_dates` (
+                        `id` TEXT NOT NULL,
+                        `personId` TEXT NOT NULL,
+                        `label` TEXT NOT NULL,
+                        `date` TEXT NOT NULL,
+                        `yearly` INTEGER NOT NULL,
+                        `createdAt` INTEGER NOT NULL,
+                        PRIMARY KEY(`id`),
+                        FOREIGN KEY(`personId`) REFERENCES `people`(`id`)
+                            ON UPDATE NO ACTION ON DELETE CASCADE
+                    )
+                    """.trimIndent(),
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_person_dates_personId` ON `person_dates` (`personId`)",
+                )
+            }
+        }
+
         fun get(context: Context): SocialGraphDatabase = instance ?: synchronized(this) {
             instance ?: Room.databaseBuilder(
                 context.applicationContext,
@@ -222,7 +255,10 @@ abstract class SocialGraphDatabase : RoomDatabase() {
             )
                 // Foreign keys are on by default in Room, which is what makes
                 // deleting a person take their ties - and their tags - with them.
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
+                .addMigrations(
+                    MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7,
+                    MIGRATION_7_8,
+                )
                 .build()
                 .also { instance = it }
         }

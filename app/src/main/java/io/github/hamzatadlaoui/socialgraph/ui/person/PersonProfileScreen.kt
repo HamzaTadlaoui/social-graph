@@ -38,11 +38,24 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Event
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.LinkOff
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.EditCalendar
+import androidx.compose.material.icons.filled.History
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.sp
+import io.github.hamzatadlaoui.socialgraph.data.PersonDateEntity
+import androidx.compose.ui.text.style.TextOverflow
+import io.github.hamzatadlaoui.socialgraph.model.FuzzyDate
+import io.github.hamzatadlaoui.socialgraph.ui.calendar.FuzzyDateField
+import io.github.hamzatadlaoui.socialgraph.ui.calendar.YearlySwitch
+import io.github.hamzatadlaoui.socialgraph.ui.events.currentDay
+import io.github.hamzatadlaoui.socialgraph.ui.theme.Condensed
 import androidx.compose.material.icons.filled.PermMedia
 import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material.icons.filled.HideImage
 import androidx.compose.material.icons.filled.PhotoCamera
-import androidx.compose.material.icons.filled.Timeline
 import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -84,8 +97,10 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
+import io.github.hamzatadlaoui.socialgraph.model.ageOn
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -151,6 +166,7 @@ fun PersonProfileScreen(
     val events by viewModel.events.collectAsStateWithLifecycle()
     val taggedPhotos by viewModel.taggedPhotos.collectAsStateWithLifecycle()
     val lineage by viewModel.lineage.collectAsStateWithLifecycle()
+    val dates by viewModel.dates.collectAsStateWithLifecycle()
     val galleryPicker = rememberLauncherForActivityResult(
         ActivityResultContracts.PickVisualMedia(),
         viewModel::onPhotoPicked,
@@ -169,8 +185,9 @@ fun PersonProfileScreen(
 
     Scaffold(
         topBar = {
+            // No title: the name is right under the bar, big, next to the face.
             TopAppBar(
-                title = { Text(person?.name().orEmpty()) },
+                title = {},
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back))
@@ -178,7 +195,7 @@ fun PersonProfileScreen(
                 },
                 actions = {
                     IconButton(onClick = onOpenTimeline) {
-                        Icon(Icons.Default.Timeline, stringResource(R.string.timeline))
+                        Icon(Icons.Default.History, stringResource(R.string.timeline))
                     }
                     IconButton(onClick = onEdit) {
                         Icon(Icons.Default.Edit, stringResource(R.string.edit_person))
@@ -229,13 +246,19 @@ fun PersonProfileScreen(
                 )
                 Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
                     when (val tab = selectedTab) {
-                        ProfileTab.PersonalInfo -> PersonalInfoTab(subject, months)
+                        ProfileTab.PersonalInfo -> PersonalInfoTab(
+                            person = subject,
+                            dates = dates,
+                            onSaveDate = viewModel::saveDate,
+                            onDeleteDate = viewModel::deleteDate,
+                        )
                         ProfileTab.Relationships -> RelationshipsTab(
                             ties = ties,
                             implied = implied,
                             photos = photos,
                             onOpenPerson = onOpenPerson,
                             onUnlink = viewModel::unlink,
+                            onSetDates = viewModel::setTieDates,
                             onConfirmImplied = { implied2, label ->
                                 when (implied2.kinship) {
                                     Kinship.PARTNERS_CHILD,
@@ -372,7 +395,7 @@ private fun ProfileRail(
 ) {
     Column(
         modifier = Modifier
-            .width(56.dp)
+            .width(72.dp)
             .fillMaxHeight()
             .verticalScroll(rememberScrollState())
             .padding(vertical = 4.dp),
@@ -514,6 +537,14 @@ private fun Header(
         }
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(person.name(), style = MaterialTheme.typography.headlineSmall)
+            val life = lifeLine(person)
+            if (life.isNotEmpty()) {
+                Text(
+                    text = life,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
             val nasab = if (booleanResource(R.bool.show_nasab)) {
                 formatNasab(
                     name = person.firstName(),
@@ -543,9 +574,16 @@ private fun Header(
  * the top bar, into the same form this reads back from.
  */
 @Composable
-private fun PersonalInfoTab(person: PersonEntity, months: List<String>) {
-    val unknown = stringResource(R.string.unknown)
-    val notSet = stringResource(R.string.not_set)
+private fun PersonalInfoTab(
+    person: PersonEntity,
+    dates: List<PersonDateEntity>,
+    onSaveDate: (id: String?, label: String, date: String, yearly: Boolean) -> Unit,
+    onDeleteDate: (String) -> Unit,
+) {
+    // Only what is known: a page of "Not set" says nothing and pushes what
+    // is known out of sight. The pencil above is where the rest is added.
+    var editing by remember { mutableStateOf<PersonDateEntity?>(null) }
+    var adding by remember { mutableStateOf(false) }
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -555,13 +593,125 @@ private fun PersonalInfoTab(person: PersonEntity, months: List<String>) {
         InfoRow(stringResource(R.string.field_name), person.name())
         val arabic = listOf(person.arabicName, person.arabicLastName).filter { it.isNotBlank() }.joinToString(" ")
         if (arabic.isNotEmpty()) InfoRow(stringResource(R.string.field_arabic_name), arabic)
-        InfoRow(stringResource(R.string.field_nickname), person.nickname.ifBlank { notSet }, muted = person.nickname.isBlank())
-        InfoRow(stringResource(R.string.field_pronouns), person.pronouns.ifBlank { notSet }, muted = person.pronouns.isBlank())
-        InfoRow(stringResource(R.string.field_born), person.birth.display(), muted = !person.birth.isKnown)
-        InfoRow(stringResource(R.string.field_died), person.death.display(), muted = !person.death.isKnown)
-        InfoRow(stringResource(R.string.field_address), person.address.ifBlank { notSet }, muted = person.address.isBlank())
-        InfoRow(stringResource(R.string.field_occupation), person.occupation.ifBlank { notSet }, muted = person.occupation.isBlank())
+        if (person.nickname.isNotBlank()) InfoRow(stringResource(R.string.field_nickname), person.nickname)
+        if (person.pronouns.isNotBlank()) InfoRow(stringResource(R.string.field_pronouns), person.pronouns)
+        if (person.birth.isKnown) InfoRow(stringResource(R.string.field_born), person.birth.display())
+        if (person.death.isKnown) InfoRow(stringResource(R.string.field_died), person.death.display())
+        if (person.address.isNotBlank()) InfoRow(stringResource(R.string.field_address), person.address)
+        if (person.occupation.isNotBlank()) InfoRow(stringResource(R.string.field_occupation), person.occupation)
+        val nothingMore = arabic.isEmpty() && person.nickname.isBlank() && person.pronouns.isBlank() &&
+            !person.birth.isKnown && !person.death.isKnown && person.address.isBlank() && person.occupation.isBlank()
+        if (nothingMore) {
+            Text(
+                text = stringResource(R.string.personal_info_empty),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(vertical = 8.dp),
+            )
+        }
+
+        Text(
+            text = stringResource(R.string.person_dates_title),
+            style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.padding(top = 16.dp, bottom = 4.dp),
+        )
+        for (date in dates) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth().clickable { editing = date }.padding(vertical = 6.dp),
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(date.label, style = MaterialTheme.typography.bodyLarge)
+                    Text(
+                        text = listOfNotNull(
+                            date.date.display(),
+                            if (date.yearly) stringResource(R.string.occasion_every_year) else null,
+                        ).joinToString(" · "),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                IconButton(onClick = { onDeleteDate(date.id) }, modifier = Modifier.size(36.dp)) {
+                    Icon(Icons.Default.Close, stringResource(R.string.delete_person_date), modifier = Modifier.size(18.dp))
+                }
+            }
+        }
+        TextButton(onClick = { adding = true }) {
+            Icon(Icons.Default.Add, null, modifier = Modifier.size(18.dp))
+            Text(stringResource(R.string.add_person_date), modifier = Modifier.padding(start = 8.dp))
+        }
     }
+
+    if (adding || editing != null) {
+        PersonDateDialog(
+            initial = editing,
+            onSave = { label, date, yearly ->
+                onSaveDate(editing?.id, label, date, yearly)
+                adding = false
+                editing = null
+            },
+            onDismiss = {
+                adding = false
+                editing = null
+            },
+        )
+    }
+}
+
+/** What the date is, when it was, and whether it comes back every year. */
+@Composable
+private fun PersonDateDialog(
+    initial: PersonDateEntity?,
+    onSave: (label: String, date: String, yearly: Boolean) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var label by remember { mutableStateOf(initial?.label.orEmpty()) }
+    var date by remember { mutableStateOf(initial?.date?.store().orEmpty()) }
+    var yearly by remember { mutableStateOf(initial?.yearly ?: true) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(if (initial == null) R.string.add_person_date else R.string.edit_person_date)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(
+                    value = label,
+                    onValueChange = { label = it },
+                    label = { Text(stringResource(R.string.person_date_label)) },
+                    placeholder = { Text(stringResource(R.string.person_date_label_hint)) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                FuzzyDateField(value = date, onChange = { date = it }, label = stringResource(R.string.field_date))
+                YearlySwitch(checked = yearly, onChange = { yearly = it })
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = { onSave(label, date, yearly) },
+                enabled = label.isNotBlank() && FuzzyDate.parse(date).isKnown,
+            ) { Text(stringResource(R.string.save)) }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
+        },
+    )
+}
+
+/**
+ * Under the name: how old they are and when they were born, or when they
+ * lived - "82 years old · born 1 December 1943", "born 1950 · died
+ * September 2016". The age only when it is certain; see [ageOn].
+ */
+@Composable
+private fun lifeLine(person: PersonEntity): String {
+    val parts = mutableListOf<String>()
+    if (!person.death.isKnown) {
+        ageOn(person.birth, currentDay())?.let { parts += pluralStringResource(R.plurals.age_years, it, it.toString()) }
+    }
+    if (person.birth.isKnown) parts += stringResource(R.string.profile_born, person.birth.display())
+    if (person.death.isKnown) parts += stringResource(R.string.profile_died, person.death.display())
+    return parts.joinToString(" · ")
 }
 
 @Composable
@@ -588,8 +738,20 @@ private fun RelationshipsTab(
     photos: PhotoStore,
     onOpenPerson: (String) -> Unit,
     onUnlink: (Tie) -> Unit,
+    onSetDates: (Tie, start: String, end: String) -> Unit,
     onConfirmImplied: (ImpliedTie, String) -> Unit,
 ) {
+    var dating by remember { mutableStateOf<Tie?>(null) }
+    dating?.let { tie ->
+        TieDatesDialog(
+            tie = tie,
+            onSave = { start, end ->
+                onSetDates(tie, start, end)
+                dating = null
+            },
+            onDismiss = { dating = null },
+        )
+    }
     LazyColumn(modifier = Modifier.fillMaxSize()) {
         val grouped = ties.groupBy { it.relationship.type }
         for (type in relationshipSectionOrder) {
@@ -605,6 +767,7 @@ private fun RelationshipsTab(
                     photos = photos,
                     onOpen = { onOpenPerson(tie.other.id) },
                     onUnlink = { onUnlink(tie) },
+                    onSetDates = { dating = tie },
                 )
             }
         }
@@ -770,37 +933,102 @@ private fun SectionTitle(title: String, count: Int? = null) {
     }
 }
 
+/**
+ * One tie: the person at the other end, and what is known of it - its own
+ * label, when it began and ended. Changing or removing it is in the menu at
+ * the end of the row (or a long press), not a bare button one stray tap away.
+ */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun TieRow(
     tie: Tie,
     photos: PhotoStore,
     onOpen: () -> Unit,
     onUnlink: () -> Unit,
+    onSetDates: () -> Unit,
 ) {
+    var menu by remember { mutableStateOf(false) }
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp),
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onOpen)
+            .combinedClickable(onClick = onOpen, onLongClick = { menu = true })
             .padding(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
     ) {
         Avatar(tie.other.name(), tie.other.photo, photos, size = 40.dp)
         Column(modifier = Modifier.weight(1f)) {
             Text(tie.other.name(), style = MaterialTheme.typography.bodyLarge)
-            val label = tie.relationship.customLabel
-            if (tie.relationship.type == RelationshipType.CUSTOM && label.isNotBlank()) {
+            val relationship = tie.relationship
+            val details = listOfNotNull(
+                relationship.customLabel.takeIf { relationship.type == RelationshipType.CUSTOM && it.isNotBlank() },
+                relationship.start.takeIf { it.isKnown }?.let { stringResource(R.string.tie_since, it.display()) },
+                relationship.end.takeIf { it.isKnown }?.let { stringResource(R.string.tie_until, it.display()) },
+            ).joinToString(" · ")
+            if (details.isNotEmpty()) {
                 Text(
-                    text = label,
+                    text = details,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }
-        IconButton(onClick = onUnlink) {
-            Icon(Icons.Default.LinkOff, stringResource(R.string.remove_relationship))
+        Box {
+            IconButton(onClick = { menu = true }) {
+                Icon(
+                    Icons.Default.MoreVert,
+                    stringResource(R.string.tie_actions),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.tie_set_dates)) },
+                    leadingIcon = { Icon(Icons.Default.EditCalendar, null) },
+                    onClick = {
+                        menu = false
+                        onSetDates()
+                    },
+                )
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.remove_relationship)) },
+                    leadingIcon = { Icon(Icons.Default.LinkOff, null) },
+                    onClick = {
+                        menu = false
+                        onUnlink()
+                    },
+                )
+            }
         }
     }
+}
+
+/** When a tie began - the wedding, the engagement, the first day as friends - and when it ended, if it has. */
+@Composable
+private fun TieDatesDialog(tie: Tie, onSave: (start: String, end: String) -> Unit, onDismiss: () -> Unit) {
+    var start by remember { mutableStateOf(tie.relationship.start.store()) }
+    var end by remember { mutableStateOf(tie.relationship.end.store()) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.tie_dates_title, tie.other.firstName())) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                FuzzyDateField(value = start, onChange = { start = it }, label = stringResource(R.string.field_since))
+                FuzzyDateField(value = end, onChange = { end = it }, label = stringResource(R.string.field_until))
+                Text(
+                    text = stringResource(R.string.tie_dates_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onSave(start, end) }) { Text(stringResource(R.string.save)) }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
+        },
+    )
 }
 
 /** One fact category's content: its list, plus the inline row that adds to it. */
@@ -910,13 +1138,32 @@ private fun PersonalityTabContent(
     }
 }
 
+/**
+ * One entry in the rail: its icon, and its name under it in the narrow
+ * heading face, so the rail reads as a list of sections rather than a row
+ * of symbols to learn.
+ */
 @Composable
 private fun CategoryTab(icon: ImageVector, label: String, selected: Boolean, onClick: () -> Unit) {
-    IconButton(onClick = onClick, modifier = Modifier.size(40.dp)) {
-        Icon(
-            imageVector = icon,
-            contentDescription = label,
-            tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+    val tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(if (selected) MaterialTheme.colorScheme.surfaceVariant else Color.Transparent)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 2.dp, vertical = 6.dp),
+    ) {
+        Icon(imageVector = icon, contentDescription = null, tint = tint, modifier = Modifier.size(22.dp))
+        Text(
+            text = label,
+            color = tint,
+            fontFamily = Condensed,
+            fontSize = 11.sp,
+            lineHeight = 12.sp,
+            textAlign = TextAlign.Center,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }

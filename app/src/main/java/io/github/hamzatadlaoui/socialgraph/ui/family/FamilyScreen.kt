@@ -101,6 +101,9 @@ private fun Density.treeMetrics(showPhotos: Boolean): TreeMetrics {
 /** Big enough to actually read as a face, not a thumbnail standing in for one. */
 private val TREE_PORTRAIT = 64.dp
 
+/** As far out as the tree zooms: a wide family seen whole, names still just legible. */
+private const val MIN_SCALE = 0.3f
+
 private const val MIN_GENERATIONS = 1
 private const val MAX_GENERATIONS = 6
 
@@ -225,7 +228,7 @@ fun FamilyScreen(
                     (viewSize.width - margin) / spread,
                     (viewSize.height - margin) / depth,
                     1f,
-                ).coerceIn(0.35f, 1f)
+                ).coerceIn(MIN_SCALE, 1f)
 
                 // Slide the middle of the tree to the middle of the view.
                 val midColumn = (columns.max() + columns.min()) / 2f
@@ -244,7 +247,7 @@ fun FamilyScreen(
                         .pointerInput(Unit) {
                             detectTransformGestures { _, panChange, zoom, _ ->
                                 moved = true
-                                scale = (scale * zoom).coerceIn(0.4f, 3f)
+                                scale = (scale * zoom).coerceIn(MIN_SCALE, 3f)
                                 pan += panChange
                             }
                         }
@@ -466,10 +469,12 @@ private fun DrawScope.drawPhotoNode(
         drawRect(plateColour, frame.topLeft, frame.size)
         val mark = measurer.measure(
             text = initials(person.displayName),
+            // In the name's own colour: in the border's, a dim line colour on
+            // a dark plate, the letters could hardly be read.
             style = TextStyle(
                 fontFamily = Mono,
                 fontSize = 15.sp * scale.coerceIn(0.8f, 1.6f),
-                color = borderColour,
+                color = nameColour,
             ),
             maxLines = 1,
         )

@@ -14,9 +14,29 @@ data class Day(val year: Int, val month: Int, val day: Int) {
             return era * 146_097L + dayOfEra - 719_468L
         }
 
+    /** Monday 0 to Sunday 6. 1 January 1970 was a Thursday. */
+    val weekday: Int get() = Math.floorMod(epochDay + 3, 7L).toInt()
+
     companion object {
         fun isLeap(year: Int): Boolean = (year % 4 == 0 && year % 100 != 0) || year % 400 == 0
     }
+}
+
+/**
+ * How old someone born on [birth] is on [on] - or was, when [on] is the day
+ * they died. Only when it is certain: never from an "about" year, and not in
+ * the month of their birthday if the day is not known, when it could be
+ * either age.
+ */
+fun ageOn(birth: FuzzyDate, on: Day): Int? {
+    val year = birth.year ?: return null
+    if (birth.approximate) return null
+    val month = birth.month ?: return null
+    val hadBirthday = when {
+        on.month != month -> on.month > month
+        else -> on.day >= (birth.day ?: return null)
+    }
+    return (on.year - year - if (hadBirthday) 0 else 1).takeIf { it >= 0 }
 }
 
 /** A birthday coming up: whose, how many days away (0 is today), and the age they turn when it is known. */

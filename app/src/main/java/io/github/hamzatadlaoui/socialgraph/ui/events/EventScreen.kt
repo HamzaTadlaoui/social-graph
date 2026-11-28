@@ -73,6 +73,7 @@ import io.github.hamzatadlaoui.socialgraph.data.PhotoStore
 import io.github.hamzatadlaoui.socialgraph.model.EventKind
 import io.github.hamzatadlaoui.socialgraph.ui.Avatar
 import io.github.hamzatadlaoui.socialgraph.ui.FittedPicture
+import io.github.hamzatadlaoui.socialgraph.ui.calendar.YearlySwitch
 import io.github.hamzatadlaoui.socialgraph.ui.rememberCamera
 import io.github.hamzatadlaoui.socialgraph.ui.display
 import kotlinx.coroutines.Dispatchers
@@ -175,6 +176,7 @@ fun EventScreen(
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
             )
+            YearlySwitch(checked = viewModel.yearly, onChange = viewModel::onYearlyChange)
             OutlinedTextField(
                 value = viewModel.location,
                 onValueChange = viewModel::onLocationChange,

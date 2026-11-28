@@ -7,6 +7,7 @@ import io.github.hamzatadlaoui.socialgraph.data.EventEntity
 import io.github.hamzatadlaoui.socialgraph.data.EventPhotoEntity
 import io.github.hamzatadlaoui.socialgraph.data.FactEntity
 import io.github.hamzatadlaoui.socialgraph.data.PeopleRepository
+import io.github.hamzatadlaoui.socialgraph.data.PersonDateEntity
 import io.github.hamzatadlaoui.socialgraph.data.PersonEntity
 import io.github.hamzatadlaoui.socialgraph.data.RelationshipEntity
 import io.github.hamzatadlaoui.socialgraph.model.Certainty
@@ -33,6 +34,7 @@ class FakePeopleRepository(initialPeople: List<PersonEntity> = emptyList()) : Pe
     private val events = MutableStateFlow<List<EventEntity>>(emptyList())
     private val eventAttendees = MutableStateFlow<List<EventAttendeeEntity>>(emptyList())
     private val eventPhotos = MutableStateFlow<List<EventPhotoEntity>>(emptyList())
+    private val personDates = MutableStateFlow<List<PersonDateEntity>>(emptyList())
 
     override fun people(): Flow<List<PersonEntity>> = people
 
@@ -89,6 +91,12 @@ class FakePeopleRepository(initialPeople: List<PersonEntity> = emptyList()) : Pe
 
     override suspend fun unlink(relationship: RelationshipEntity) {
         relationships.value = relationships.value.filterNot { it.pairId == relationship.pairId }
+    }
+
+    override suspend fun setTieDates(relationship: RelationshipEntity, start: FuzzyDate, end: FuzzyDate) {
+        relationships.value = relationships.value.map {
+            if (it.pairId == relationship.pairId) it.copy(start = start, end = end) else it
+        }
     }
 
     override suspend fun clearMe(keep: String?) {
@@ -178,6 +186,26 @@ class FakePeopleRepository(initialPeople: List<PersonEntity> = emptyList()) : Pe
 
     override suspend fun restoreFacts(facts: List<FactEntity>) {
         this.facts.value = facts
+    }
+
+    override fun personDates(): Flow<List<PersonDateEntity>> = personDates
+
+    override fun datesOf(personId: String): Flow<List<PersonDateEntity>> =
+        personDates.map { list -> list.filter { it.personId == personId } }
+
+    override suspend fun savePersonDate(date: PersonDateEntity): PersonDateEntity {
+        personDates.value = personDates.value.filterNot { it.id == date.id } + date
+        return date
+    }
+
+    override suspend fun deletePersonDate(id: String) {
+        personDates.value = personDates.value.filterNot { it.id == id }
+    }
+
+    override suspend fun personDateSnapshot(): List<PersonDateEntity> = personDates.value
+
+    override suspend fun restorePersonDates(dates: List<PersonDateEntity>) {
+        personDates.value = dates
     }
 
     override fun events(): Flow<List<EventEntity>> = events
