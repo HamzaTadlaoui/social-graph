@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -26,6 +27,7 @@ class EventsViewModel(private val repository: PeopleRepository) : ViewModel() {
 
     val events: StateFlow<List<EventEntity>> = term
         .flatMapLatest { repository.searchEvents(it) }
+        .map { it.sortedWith(EventEntity.NEWEST_FIRST) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     fun onQueryChange(value: String) {

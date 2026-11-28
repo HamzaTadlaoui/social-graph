@@ -362,4 +362,28 @@
     <string name="kin_cousin_f_maternal_uncle">@string/kin_cousin_f</string>
     <string name="kin_cousin_m_maternal_aunt">@string/kin_cousin_m</string>
     <string name="kin_cousin_f_maternal_aunt">@string/kin_cousin_f</string>
+
+    <!-- Dates and events, round two. -->
+    <string name="date_circa">circa %1$s</string>
+    <string name="date_reads_as">Reads as %1$s</string>
+    <string name="field_event_kind">Kind of occasion</string>
+    <string name="no_events_found">No event matches that.</string>
+    <string name="open_photo">Open photo</string>
+    <string name="close">Close</string>
+    <string name="remove_photo_title">Remove this photo?</string>
+    <string name="remove_photo_body">It is deleted from the app. The original in your gallery is not touched.</string>
+    <string name="event_kind_other">Other</string>
+    <string name="event_kind_birth">Birth</string>
+    <string name="event_kind_birthday">Birthday</string>
+    <string name="event_kind_engagement">Engagement</string>
+    <string name="event_kind_wedding">Wedding</string>
+    <string name="event_kind_divorce">Divorce</string>
+    <string name="event_kind_graduation">Graduation</string>
+    <string name="event_kind_move">Move</string>
+    <string name="event_kind_job">New job</string>
+    <string name="event_kind_trip">Trip</string>
+    <string name="event_kind_gathering">Gathering</string>
+    <string name="event_kind_religious">Religious occasion</string>
+    <string name="event_kind_first_meeting">First meeting</string>
+    <string name="event_kind_funeral">Funeral</string>
 </resources>

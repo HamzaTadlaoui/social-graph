@@ -32,6 +32,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.hamzatadlaoui.socialgraph.R
+import io.github.hamzatadlaoui.socialgraph.ui.display
 import io.github.hamzatadlaoui.socialgraph.data.EventEntity
 
 /**
@@ -90,16 +91,16 @@ private fun EventRow(event: EventEntity, months: List<String>, onClick: () -> Un
             .clickable(onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 10.dp),
     ) {
-        Icon(Icons.Default.Event, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        Icon(event.kind.icon, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         Column {
             Text(
-                text = event.title.ifBlank { stringResource(R.string.untitled_event) },
+                text = event.displayTitle(),
                 style = MaterialTheme.typography.bodyLarge,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
             val subtitle = listOfNotNull(
-                event.date.takeIf { it.isKnown }?.format(months),
+                event.date.takeIf { it.isKnown }?.display(),
                 event.location.takeIf { it.isNotBlank() },
             ).joinToString(" · ")
             if (subtitle.isNotEmpty()) {
@@ -121,7 +122,7 @@ private fun Empty(searching: Boolean) {
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(
-            text = stringResource(if (searching) R.string.no_documents_found else R.string.no_events_yet),
+            text = stringResource(if (searching) R.string.no_events_found else R.string.no_events_yet),
             style = MaterialTheme.typography.bodyLarge,
             textAlign = TextAlign.Center,
             color = MaterialTheme.colorScheme.onSurfaceVariant,

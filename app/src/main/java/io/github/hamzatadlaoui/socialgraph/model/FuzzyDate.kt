@@ -40,7 +40,11 @@ data class FuzzyDate(
      * resources (January first). Kept here so it can be tested without a device,
      * and so it never reaches for java.time, which minSdk 24 does not have.
      */
-    fun format(monthNames: List<String>, unknown: String = "Unknown"): String {
+    /**
+     * [circa] wraps a date the user marked as approximate: "circa %1$s" in
+     * English, "vers %1$s" in French, "حوالي %1$s" in Arabic.
+     */
+    fun format(monthNames: List<String>, unknown: String = "Unknown", circa: String = "circa %1${'$'}s"): String {
         if (year == null) return unknown
         val month = month?.let { monthNames.getOrNull(it - 1) }
         val plain = when {
@@ -48,7 +52,7 @@ data class FuzzyDate(
             day == null -> "$month $year"
             else -> "$day $month $year"
         }
-        return if (approximate) "circa $plain" else plain
+        return if (approximate) circa.replace("%1${'$'}s", plain) else plain
     }
 
     companion object {

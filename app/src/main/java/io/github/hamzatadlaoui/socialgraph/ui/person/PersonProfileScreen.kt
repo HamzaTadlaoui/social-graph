@@ -52,6 +52,9 @@ import androidx.compose.ui.res.booleanResource
 import io.github.hamzatadlaoui.socialgraph.graph.formatNasab
 import io.github.hamzatadlaoui.socialgraph.model.Gender
 import io.github.hamzatadlaoui.socialgraph.ui.PhotoFramer
+import io.github.hamzatadlaoui.socialgraph.ui.display
+import io.github.hamzatadlaoui.socialgraph.ui.events.displayTitle
+import io.github.hamzatadlaoui.socialgraph.ui.events.icon
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
@@ -531,8 +534,8 @@ private fun PersonalInfoTab(person: PersonEntity, months: List<String>) {
         InfoRow(stringResource(R.string.field_name), person.fullName)
         InfoRow(stringResource(R.string.field_nickname), person.nickname.ifBlank { notSet }, muted = person.nickname.isBlank())
         InfoRow(stringResource(R.string.field_pronouns), person.pronouns.ifBlank { notSet }, muted = person.pronouns.isBlank())
-        InfoRow(stringResource(R.string.field_born), person.birth.format(months, unknown), muted = !person.birth.isKnown)
-        InfoRow(stringResource(R.string.field_died), person.death.format(months, unknown), muted = !person.death.isKnown)
+        InfoRow(stringResource(R.string.field_born), person.birth.display(), muted = !person.birth.isKnown)
+        InfoRow(stringResource(R.string.field_died), person.death.display(), muted = !person.death.isKnown)
         InfoRow(stringResource(R.string.field_address), person.address.ifBlank { notSet }, muted = person.address.isBlank())
         InfoRow(stringResource(R.string.field_occupation), person.occupation.ifBlank { notSet }, muted = person.occupation.isBlank())
     }
@@ -673,14 +676,14 @@ private fun EventsTab(events: List<EventEntity>, months: List<String>, onOpenEve
                     .clickable { onOpenEvent(event.id) }
                     .padding(horizontal = 16.dp, vertical = 10.dp),
             ) {
-                Icon(Icons.Default.Event, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                Icon(event.kind.icon, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 Column {
                     Text(
-                        text = event.title.ifBlank { stringResource(R.string.untitled_event) },
+                        text = event.displayTitle(),
                         style = MaterialTheme.typography.bodyLarge,
                     )
                     val subtitle = listOfNotNull(
-                        event.date.takeIf { it.isKnown }?.format(months),
+                        event.date.takeIf { it.isKnown }?.display(),
                         event.location.takeIf { it.isNotBlank() },
                     ).joinToString(" · ")
                     if (subtitle.isNotEmpty()) {

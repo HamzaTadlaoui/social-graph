@@ -24,7 +24,30 @@ data class EventEntity(
     val description: String = "",
     val addedAt: Long = 0L,
 ) {
+    /**
+     * Nothing has been said about it yet - what an event is straight after
+     * the + button made it. People marked present do not count: the profile's
+     * own "Add event" marks its person present before anything is typed.
+     */
+    val isBlank: Boolean
+        get() = title.isBlank() && kind == EventKind.OTHER && !date.isKnown &&
+            location.isBlank() && description.isBlank()
+
     companion object {
         fun newId(): String = UUID.randomUUID().toString()
+
+        /**
+         * Newest first by when it *happened*, which is what a list of
+         * occasions is read by - a wedding from 2009 entered yesterday
+         * belongs below last summer's trip. A month or a day nobody knows
+         * sorts as the start of the year or month. Events with no date at
+         * all go last, newest-entered first, and so do ties.
+         */
+        val NEWEST_FIRST: Comparator<EventEntity> =
+            compareByDescending<EventEntity> { it.date.isKnown }
+                .thenByDescending { it.date.year ?: 0 }
+                .thenByDescending { it.date.month ?: 0 }
+                .thenByDescending { it.date.day ?: 0 }
+                .thenByDescending { it.addedAt }
     }
 }

@@ -12,18 +12,29 @@ import io.github.hamzatadlaoui.socialgraph.data.EventPhotoEntity
 import io.github.hamzatadlaoui.socialgraph.data.PeopleRepository
 import io.github.hamzatadlaoui.socialgraph.data.PersonEntity
 import io.github.hamzatadlaoui.socialgraph.data.PhotoStore
+import io.github.hamzatadlaoui.socialgraph.model.EventKind
 import io.github.hamzatadlaoui.socialgraph.model.FuzzyDate
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 /** One attendee row, with the person it points at already looked up. */
 data class Attendee(val attendeeId: String, val person: PersonEntity)
+
+/** Someone who could be marked present, and whether they already are. */
+data class Candidate(val person: PersonEntity, val attendeeId: String?) {
+    val attending: Boolean get() = attendeeId != null
+}
 
 class EventViewModel(
     private val repository: PeopleRepository,
@@ -32,6 +43,12 @@ class EventViewModel(
     // real Context is needed to construct either and a plain JVM test has
     // no way to provide one.
     private val photos: PhotoStore? = null,
+    /**
+     * Where a blank draft is tidied away once its screen is gone for good.
+     * The view model's own scope is already cancelled by then, so this one
+     * outlives it; tests hand in their own to wait on it.
+     */
+    private val cleanup: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
 ) : ViewModel() {
 
     // A local draft rather than reading straight from the [event] flow into
@@ -42,6 +59,8 @@ class EventViewModel(
     // button, since there is nothing here to gate saving on.
     var title by mutableStateOf("")
         private set
+    var kind by mutableStateOf(EventKind.OTHER)
+        private set
     var dateText by mutableStateOf("")
         private set
     var location by mutableStateOf("")
@@ -49,13 +68,21 @@ class EventViewModel(
     var description by mutableStateOf("")
         private set
 
+    /** The row as it was read, so writing the draft back keeps what the draft does not hold. */
+    private var loaded: EventEntity? = null
+
+    /** One write at a time, each one the whole draft: a quick edit can never land under an older one. */
+    private val writing = Mutex()
+
     init {
         viewModelScope.launch {
-            val loaded = repository.event(eventId).first() ?: return@launch
-            title = loaded.title
-            dateText = loaded.date.store()
-            location = loaded.location
-            description = loaded.description
+            val found = repository.event(eventId).first() ?: return@launch
+            loaded = found
+            title = found.title
+            kind = found.kind
+            dateText = found.date.store()
+            location = found.location
+            description = found.description
         }
     }
 
@@ -69,41 +96,78 @@ class EventViewModel(
                 .sortedBy { it.person.fullName.lowercase() }
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    /** Everyone not already marked present - who is left to add. */
-    val candidates: StateFlow<List<PersonEntity>> =
+    /** Everyone, ticked or not - the picker stays open while a whole table is marked present. */
+    val candidates: StateFlow<List<Candidate>> =
         combine(repository.people(), attendees) { people, attending ->
-            val attendingIds = attending.map { it.person.id }.toSet()
-            people.filterNot { it.id in attendingIds }.sortedBy { it.fullName.lowercase() }
+            val rowOf = attending.associate { it.person.id to it.attendeeId }
+            people.map { Candidate(it, rowOf[it.id]) }.sortedBy { it.person.fullName.lowercase() }
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     val photosOnEvent: StateFlow<List<EventPhotoEntity>> = repository.photosOn(eventId)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    private fun save(change: EventEntity.() -> EventEntity) {
+    /** What the date field currently reads as, for the line under it. */
+    val parsedDate: FuzzyDate get() = FuzzyDate.parse(dateText)
+
+    /**
+     * Writes the whole draft, not just the field that changed. Patching one
+     * field onto the last row the flow had seen lost edits: type a title,
+     * then quickly a place, and the place was saved onto a row that did not
+     * have the title yet.
+     */
+    private fun saveDraft() {
+        val draft = { base: EventEntity ->
+            base.copy(
+                title = title,
+                kind = kind,
+                date = FuzzyDate.parse(dateText),
+                location = location,
+                description = description,
+            )
+        }
         viewModelScope.launch {
-            val current = event.value ?: repository.findEvent(eventId) ?: return@launch
-            repository.saveEvent(current.change())
+            writing.withLock {
+                val base = loaded ?: repository.findEvent(eventId) ?: return@withLock
+                loaded = repository.saveEvent(draft(base))
+            }
         }
     }
 
     fun onTitleChange(text: String) {
         title = text
-        save { copy(title = text) }
+        saveDraft()
+    }
+
+    fun onKindChange(kind: EventKind) {
+        this.kind = if (this.kind == kind) EventKind.OTHER else kind
+        saveDraft()
     }
 
     fun onDateChange(text: String) {
         dateText = text
-        save { copy(date = FuzzyDate.parse(text)) }
+        saveDraft()
     }
 
     fun onLocationChange(text: String) {
         location = text
-        save { copy(location = text) }
+        saveDraft()
     }
 
     fun onDescriptionChange(text: String) {
         description = text
-        save { copy(description = text) }
+        saveDraft()
+    }
+
+    /** Ticks someone present, or unticks them. */
+    fun toggleAttendee(candidate: Candidate) {
+        viewModelScope.launch {
+            val row = candidate.attendeeId
+            if (row != null) {
+                repository.unattend(row)
+            } else {
+                repository.attend(EventAttendeeEntity(eventId = eventId, personId = candidate.person.id))
+            }
+        }
     }
 
     fun addAttendee(personId: String) {
@@ -126,7 +190,11 @@ class EventViewModel(
         viewModelScope.launch { repository.unattend(attendeeId) }
     }
 
-    /** Copies each picked photo in off the main thread; several at once can be a few megabytes. */
+    /**
+     * Copies each picked photo in off the main thread - upright and brought
+     * down to size by [PhotoStore.save], so a dozen camera originals do not
+     * cost a hundred megabytes.
+     */
     fun addPhotos(uris: List<Uri>) {
         val store = photos ?: return
         viewModelScope.launch {
@@ -148,10 +216,34 @@ class EventViewModel(
     fun delete(onDone: () -> Unit) {
         viewModelScope.launch {
             val current = event.value ?: repository.findEvent(eventId) ?: return@launch
-            val files = photosOnEvent.value
+            val files = repository.photosOn(eventId).first()
+            deleted = true
             repository.deleteEvent(current)
             withContext(Dispatchers.IO) { files.forEach { photos?.delete(it.fileName) } }
             onDone()
         }
+    }
+
+    private var deleted = false
+
+    /**
+     * The screen is gone for good. A draft nothing was ever typed into, and
+     * no photo was added to, is taken away with it rather than left in the
+     * list as one more "Untitled event" - tapping + and changing one's mind
+     * should not leave litter. Checked against the database, not the draft:
+     * the last write may still be on its way.
+     */
+    override fun onCleared() {
+        if (deleted) return
+        cleanup.launch { discardIfBlank() }
+    }
+
+    /** True when the event was blank and has been deleted. */
+    internal suspend fun discardIfBlank(): Boolean = writing.withLock {
+        val current = repository.findEvent(eventId) ?: return@withLock false
+        if (!current.isBlank) return@withLock false
+        if (repository.photosOn(eventId).first().isNotEmpty()) return@withLock false
+        repository.deleteEvent(current)
+        true
     }
 }
