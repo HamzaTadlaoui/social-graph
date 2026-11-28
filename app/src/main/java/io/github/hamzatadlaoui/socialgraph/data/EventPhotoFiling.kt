@@ -4,6 +4,7 @@ import android.graphics.BitmapFactory
 import io.github.hamzatadlaoui.socialgraph.model.FuzzyDate
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import java.io.File
 
 /**
  * Moves the event photos taken before event photos were filed onto the Files
@@ -18,9 +19,25 @@ import kotlinx.coroutines.sync.withLock
  */
 class EventPhotoFiling(
     private val repository: PeopleRepository,
-    private val photos: PhotoStore,
-    private val documents: DocumentStore,
+    private val files: Files,
 ) {
+
+    constructor(repository: PeopleRepository, photos: PhotoStore, documents: DocumentStore) :
+        this(repository, StoreFiles(photos, documents))
+
+    /**
+     * The three things a move does to files, kept apart from the database
+     * work so that the order they happen in can be tested off a phone.
+     */
+    interface Files {
+        /** The old-style photo file by that name, if it is still there. */
+        fun oldPhoto(name: String): File?
+
+        /** A copy of [source] on the shelf, or null when it could not be made. */
+        fun shelve(source: File): PickedFile?
+
+        fun deleteOldPhoto(name: String)
+    }
 
     /** How many photos were moved across. */
     suspend fun run(): Int = lock.withLock {
@@ -29,8 +46,8 @@ class EventPhotoFiling(
         var moved = 0
         for (photo in eventPhotos) {
             if (photo.documentId.isNotEmpty() || photo.fileName.isEmpty()) continue
-            val source = photos.file(photo.fileName).takeIf { it.isFile } ?: continue
-            val picked = documents.copyIn(source, mimeTypeOf(source.path)) ?: continue
+            val source = files.oldPhoto(photo.fileName) ?: continue
+            val picked = files.shelve(source) ?: continue
             val event = byId[photo.eventId]
             val document = repository.saveDocument(
                 DocumentEntity(
@@ -43,17 +60,23 @@ class EventPhotoFiling(
                 ),
             )
             repository.addEventPhoto(photo.copy(fileName = "", documentId = document.id))
-            photos.delete(photo.fileName)
+            files.deleteOldPhoto(photo.fileName)
             moved++
         }
         moved
     }
 
-    /** What the file actually is, since old event photos were all named .jpg whatever they held. */
-    private fun mimeTypeOf(path: String): String {
-        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        runCatching { BitmapFactory.decodeFile(path, bounds) }
-        return bounds.outMimeType ?: "image/jpeg"
+    private class StoreFiles(private val photos: PhotoStore, private val documents: DocumentStore) : Files {
+        override fun oldPhoto(name: String): File? = photos.file(name).takeIf { it.isFile }
+        override fun shelve(source: File): PickedFile? = documents.copyIn(source, mimeTypeOf(source.path))
+        override fun deleteOldPhoto(name: String) = photos.delete(name)
+
+        /** What the file actually is, since old event photos were all named .jpg whatever they held. */
+        private fun mimeTypeOf(path: String): String = runCatching {
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeFile(path, bounds)
+            bounds.outMimeType
+        }.getOrNull() ?: "image/jpeg"
     }
 
     companion object {

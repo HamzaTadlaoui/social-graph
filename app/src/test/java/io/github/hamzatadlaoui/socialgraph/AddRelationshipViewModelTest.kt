@@ -1,17 +1,21 @@
 package io.github.hamzatadlaoui.socialgraph
 
 import io.github.hamzatadlaoui.socialgraph.data.PersonEntity
+import io.github.hamzatadlaoui.socialgraph.model.Gender
 import io.github.hamzatadlaoui.socialgraph.model.RelationshipType
+import io.github.hamzatadlaoui.socialgraph.model.TieCategory
 import io.github.hamzatadlaoui.socialgraph.ui.person.AddRelationshipViewModel
 import io.github.hamzatadlaoui.socialgraph.ui.person.FollowUpKind
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -127,5 +131,92 @@ class AddRelationshipViewModelTest {
 
         assertTrue(done)
         assertTrue(viewModel.pendingPrompts.value.isEmpty())
+    }
+
+    @Test
+    fun `a category keeps the precise kind while it still fits, and starts from its default when not`() {
+        val viewModel = AddRelationshipViewModel(FakePeopleRepository(), "anyone")
+        viewModel.onTypeChange(RelationshipType.TWIN_OF)
+
+        viewModel.onCategoryChange(TieCategory.SIBLING)
+        assertEquals(RelationshipType.TWIN_OF, viewModel.type)
+
+        viewModel.onCategoryChange(TieCategory.PARTNER)
+        assertEquals(RelationshipType.SPOUSE_OF, viewModel.type)
+        assertEquals(TieCategory.PARTNER, viewModel.category)
+    }
+
+    @Test
+    fun `saying father here records the subject as a man along with the tie`() = runTest {
+        val alex = PersonEntity(displayName = "Alex")
+        val robin = PersonEntity(displayName = "Robin")
+        val repository = FakePeopleRepository(listOf(alex, robin))
+
+        val viewModel = AddRelationshipViewModel(repository, alex.id)
+        viewModel.onTypeChange(RelationshipType.PARENT_OF)
+        viewModel.onSubjectGenderChange(Gender.MAN)
+        assertEquals(Gender.MAN, viewModel.withPendingGender(alex)?.gender)
+        viewModel.linkTo(robin.id) {}
+
+        assertEquals(Gender.MAN, repository.find(alex.id)?.gender)
+    }
+
+    @Test
+    fun `a gender already recorded is never overwritten from this screen`() = runTest {
+        val alex = PersonEntity(displayName = "Alex", gender = Gender.WOMAN)
+        val robin = PersonEntity(displayName = "Robin")
+        val repository = FakePeopleRepository(listOf(alex, robin))
+
+        val viewModel = AddRelationshipViewModel(repository, alex.id)
+        viewModel.onSubjectGenderChange(Gender.MAN)
+        assertEquals(Gender.WOMAN, viewModel.withPendingGender(alex)?.gender)
+        viewModel.linkTo(robin.id) {}
+
+        assertEquals(Gender.WOMAN, repository.find(alex.id)?.gender)
+    }
+
+    @Test
+    fun `tapping the same gender again takes it back`() {
+        val viewModel = AddRelationshipViewModel(FakePeopleRepository(), "anyone")
+
+        viewModel.onSubjectGenderChange(Gender.WOMAN)
+        viewModel.onSubjectGenderChange(Gender.WOMAN)
+        assertNull(viewModel.subjectGender)
+
+        viewModel.onNewPersonGenderChange(Gender.MAN)
+        viewModel.onNewPersonGenderChange(Gender.MAN)
+        assertEquals(Gender.UNKNOWN, viewModel.newPersonGender)
+    }
+
+    @Test
+    fun `a child created from a father's page takes both his family names and the gender given`() = runTest {
+        val father = PersonEntity(displayName = "Ahmed", lastName = "Tadlaoui", arabicLastName = "التادلي", gender = Gender.MAN)
+        val repository = FakePeopleRepository(listOf(father))
+
+        val viewModel = AddRelationshipViewModel(repository, father.id)
+        viewModel.onTypeChange(RelationshipType.PARENT_OF)
+        viewModel.onNewPersonGenderChange(Gender.WOMAN)
+        viewModel.createAndLink("Sara") {}
+
+        val sara = repository.people().first().single { it.id != father.id }
+        assertEquals("Sara", sara.displayName)
+        assertEquals("Tadlaoui", sara.lastName)
+        assertEquals("التادلي", sara.arabicLastName)
+        assertEquals(Gender.WOMAN, sara.gender)
+    }
+
+    @Test
+    fun `a mother's family names do not come down`() = runTest {
+        val mother = PersonEntity(displayName = "Leila", lastName = "Bennani", arabicLastName = "بناني", gender = Gender.WOMAN)
+        val repository = FakePeopleRepository(listOf(mother))
+
+        val viewModel = AddRelationshipViewModel(repository, mother.id)
+        viewModel.onTypeChange(RelationshipType.PARENT_OF)
+        viewModel.createAndLink("Sara") {}
+
+        val sara = repository.people().first().single { it.id != mother.id }
+        assertEquals("", sara.lastName)
+        assertEquals("", sara.arabicLastName)
+        assertEquals(Gender.UNKNOWN, sara.gender)
     }
 }
