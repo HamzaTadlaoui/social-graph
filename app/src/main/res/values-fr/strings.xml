@@ -137,6 +137,16 @@
     <string name="backup_failed">Impossible d’écrire la sauvegarde.</string>
     <string name="restore_done">Restauré : %1$s.</string>
     <string name="restore_failed">Ce fichier ne contient pas de sauvegarde que l’application sait lire.</string>
+    <string name="gedcom_export">Exporter l’arbre généalogique (GEDCOM)</string>
+    <string name="gedcom_export_hint">Parents, enfants et couples, dans un fichier .ged que tout logiciel de généalogie sait ouvrir. Les amis et les collègues n’y figurent pas.</string>
+    <string name="gedcom_import">Importer un arbre généalogique (GEDCOM)</string>
+    <string name="gedcom_import_hint">Ajoute les personnes et les liens d’un fichier .ged venu d’un autre logiciel de généalogie. Les personnes déjà présentes ne sont pas modifiées.</string>
+    <string name="gedcom_exported">Arbre généalogique écrit : %1$s.</string>
+    <string name="gedcom_export_empty">Personne n’a encore de lien familial : il n’y a pas d’arbre à écrire.</string>
+    <string name="gedcom_export_failed">Impossible d’écrire l’arbre généalogique.</string>
+    <string name="gedcom_imported">Ajouté depuis l’arbre : %1$s.</string>
+    <string name="gedcom_import_nobody_new">Tout le monde dans cet arbre était déjà là. Les liens qui manquaient entre eux ont été ajoutés.</string>
+    <string name="gedcom_import_failed">Ce fichier n’est pas un arbre généalogique que l’application sait lire.</string>
     <string name="privacy_note">Tout reste sur ce téléphone. L’application n’a pas la permission d’accéder à Internet : elle ne pourrait envoyer vos notes nulle part, même si elle le voulait.</string>
     <string name="tab_files">Fichiers</string>
     <string name="search_documents">Rechercher un fichier</string>
@@ -414,6 +424,17 @@
         <item quantity="one">Dans %1$s jour</item>
         <item quantity="many">Dans %1$s de jours</item>
         <item quantity="other">Dans %1$s jours</item>
+    </plurals>
+    <string name="reminders">Rappels d’anniversaire</string>
+    <string name="reminders_hint">Une notification le matin de chaque anniversaire. L’écran de verrouillage dit seulement qu’il y en a un, pas de qui.</string>
+    <string name="reminders_need_permission">Les notifications sont désactivées pour cette application : elle n’a aucun moyen de vous le rappeler.</string>
+    <string name="reminder_channel">Anniversaires</string>
+    <string name="reminder_channel_hint">Le matin de l’anniversaire de quelqu’un</string>
+    <string name="reminder_one">Anniversaire de %1$s</string>
+    <plurals name="reminder_count">
+        <item quantity="one">%1$s anniversaire aujourd’hui</item>
+        <item quantity="many">%1$s d’anniversaires aujourd’hui</item>
+        <item quantity="other">%1$s anniversaires aujourd’hui</item>
     </plurals>
     <string name="timeline">Chronologie</string>
     <string name="timeline_of">Chronologie : %1$s</string>

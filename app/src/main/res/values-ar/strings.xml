@@ -137,6 +137,16 @@
     <string name="backup_failed">تعذّرت كتابة النسخة الاحتياطية.</string>
     <string name="restore_done">تمت استعادة %1$s.</string>
     <string name="restore_failed">هذا الملف لا يحتوي على نسخة احتياطية يستطيع التطبيق قراءتها.</string>
+    <string name="gedcom_export">تصدير شجرة العائلة (GEDCOM)</string>
+    <string name="gedcom_export_hint">الآباء والأبناء والأزواج في ملف &#x200E;.ged&#x200E; يفتحه أي تطبيق لشجرة العائلة. لا يُضمَّن الأصدقاء والزملاء.</string>
+    <string name="gedcom_import">استيراد شجرة عائلة (GEDCOM)</string>
+    <string name="gedcom_import_hint">يضيف الأشخاص والعلاقات من ملف &#x200E;.ged&#x200E; صنعه تطبيق آخر لشجرة العائلة. لا يتغيّر أحد ممن هم هنا.</string>
+    <string name="gedcom_exported">كُتبت شجرة العائلة: %1$s.</string>
+    <string name="gedcom_export_empty">لا أحد له علاقة عائلية بعد، فلا شجرة لكتابتها.</string>
+    <string name="gedcom_export_failed">تعذّرت كتابة شجرة العائلة.</string>
+    <string name="gedcom_imported">أُضيف من شجرة العائلة: %1$s.</string>
+    <string name="gedcom_import_nobody_new">كل من في هذه الشجرة موجود هنا من قبل. أُضيفت العلاقات الناقصة بينهم.</string>
+    <string name="gedcom_import_failed">هذا الملف ليس شجرة عائلة يستطيع التطبيق قراءتها.</string>
     <string name="privacy_note">كل شيء يبقى على هذا الهاتف. ليس للتطبيق إذن الاتصال بالإنترنت، فلا يمكنه إرسال ملاحظاتك إلى أي مكان حتى لو أراد.</string>
     <string name="tab_files">الملفات</string>
     <string name="search_documents">ابحث في الملفات</string>
@@ -429,6 +439,20 @@
         <item quantity="few">بعد %1$s أيام</item>
         <item quantity="many">بعد %1$s يومًا</item>
         <item quantity="other">بعد %1$s يوم</item>
+    </plurals>
+    <string name="reminders">التذكير بأعياد الميلاد</string>
+    <string name="reminders_hint">إشعار في صباح كل عيد ميلاد. لا تقول شاشة القفل إلا إن هناك عيد ميلاد، لا لمن.</string>
+    <string name="reminders_need_permission">الإشعارات متوقفة لهذا التطبيق، فلا سبيل له إلى تذكيرك.</string>
+    <string name="reminder_channel">أعياد الميلاد</string>
+    <string name="reminder_channel_hint">في صباح عيد ميلاد أحدهم</string>
+    <string name="reminder_one">عيد ميلاد %1$s</string>
+    <plurals name="reminder_count">
+        <item quantity="zero">لا أعياد ميلاد اليوم</item>
+        <item quantity="one">عيد ميلاد اليوم</item>
+        <item quantity="two">عيدا ميلاد اليوم</item>
+        <item quantity="few">%1$s أعياد ميلاد اليوم</item>
+        <item quantity="many">%1$s عيد ميلاد اليوم</item>
+        <item quantity="other">%1$s عيد ميلاد اليوم</item>
     </plurals>
     <string name="timeline">الخط الزمني</string>
     <string name="timeline_of">الخط الزمني: %1$s</string>

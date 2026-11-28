@@ -186,6 +186,19 @@ births, deaths, events, the start and end of a tie - so there is nothing extra
 to keep in step. `upcomingBirthdays` and `Timeline` are plain Kotlin, and the
 day arithmetic is checked against `java.time` for every day from 1600 to 2400.
 
+Settings → Birthday reminders, off unless turned on, posts a notification on
+the morning of each birthday (`reminders/`). There is no library behind it: one
+alarm a day, set with a half-hour window from nine so it needs no exact-alarm
+permission, and set again each time it goes off - on the calendar, so it is
+still nine on the clock the morning the clocks change. A restart or an update
+forgets every alarm, so `BirthdayReceiver` sets it again then, and posts the
+day's reminder if nine has already passed; it is never posted twice in a day.
+On the lock screen the notification only says how many birthdays there are,
+not whose. It asks for two permissions, both used only once reminders are on:
+`POST_NOTIFICATIONS`, which Android 13 and later ask the user about at that
+moment, and `RECEIVE_BOOT_COMPLETED`. `ReminderSchedule` holds the timing and
+is tested on its own.
+
 ## Locking the app
 
 Settings → App lock, off unless turned on, asks for the phone's own
@@ -228,6 +241,42 @@ parameter.
 
 The two bundled font families are the only third-party assets in the repository;
 see `THIRD-PARTY.md` for their provenance and licence.
+
+## Family trees (GEDCOM)
+
+Settings can also write the family as a GEDCOM 5.5.1 file (`.ged`), the format
+Gramps, Geneanet, MyHeritage, FamilySearch and every other family-tree program
+read and write, and read one of theirs in (`GedcomWriter`, `GedcomReader` and
+`GedcomImporter` in `export/`).
+
+GEDCOM has families rather than ties: a couple and their children. Parents who
+share children become one family, a couple without children a family of two, and
+a parent alone a family of one. Marriage, engagement and divorce become the
+family's `MARR`, `ENGA` and `DIV`, with their dates. Siblings are siblings by
+sharing a family; two whose parents nobody has recorded get a family of their
+own with no parents in it. Twins, and any other tie between two people who are
+both in the tree, go in as associations (`ASSO`, with words such as `Friend`
+or `Coworker`).
+
+Only people with at least one family tie are written: friends and coworkers do
+not belong on a genealogy site. Each person carries the app's id
+(`REFN … TYPE SocialGraph`), and a name in Arabic script goes in as a second
+`NAME`.
+
+Reading a file in only adds:
+
+- **The people.** Someone already here is matched and left exactly as they are:
+  by that id, by a `_UID` another program gave them, or by the same name *and*
+  birth date (a name alone is not enough, since families repeat names). So
+  reading the same file twice adds nobody twice.
+- **The ties not recorded yet.** These include ties between two people who were
+  both here already.
+
+The reader takes the files other programs write:
+- **Character sets:** UTF-8, UTF-16, the Windows code page and ANSEL.
+- **Dates:** `ABT`, `BEF`, `BET … AND …` and Julian dates, kept approximate.
+- **Notes:** pointers to notes, and long text split over `CONC`/`CONT` lines.
+- **Fallbacks:** a christening date stands in, approximately, for a missing birth.
 
 ## The backup format
 
@@ -272,7 +321,11 @@ documented JSON so it outlives any one build of the app:
 
 Both directions of each tie appear, sharing their `pairId`. Restoring matches on
 `id`, so restoring the same file twice leaves one copy rather than two, and a row
-that cannot be read is skipped rather than failing the whole restore.
+that cannot be read is skipped rather than failing the whole restore. Each photo
+and document is streamed from the zip straight to disk, never read into memory
+whole, so a backup holding a video restores on a phone with less memory free than
+the video is big. A file cut off part-way leaves the copy already there untouched
+(`streamToFile`).
 
 Version 2 added `documents` and `documentTags`, version 3 `facts`, version 4
 `events`, `eventAttendees` and `eventPhotos`, and version 5 a person's

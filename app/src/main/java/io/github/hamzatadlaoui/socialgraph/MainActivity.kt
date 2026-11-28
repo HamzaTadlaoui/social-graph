@@ -6,6 +6,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import io.github.hamzatadlaoui.socialgraph.lock.AppLock
+import io.github.hamzatadlaoui.socialgraph.reminders.BirthdayReminders
 import io.github.hamzatadlaoui.socialgraph.ui.SocialGraphApp
 import io.github.hamzatadlaoui.socialgraph.ui.lock.LockGate
 import io.github.hamzatadlaoui.socialgraph.ui.theme.SocialGraphTheme
@@ -22,6 +23,9 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         AppLock.start(this)
+        // Again on every start: a force-stop clears the alarm too, and
+        // setting it again only replaces the one already there.
+        BirthdayReminders.schedule(this)
 
         val container = AppContainer(this)
 

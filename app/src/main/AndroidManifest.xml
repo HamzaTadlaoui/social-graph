@@ -9,6 +9,13 @@
          at install, with nothing shown to the user; no data goes with it. -->
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
 
+    <!-- Birthday reminders, used only once they are turned on in Settings:
+         showing the notification (which Android 13 and later asks the user
+         about, at that moment), and setting the morning alarm again after
+         the phone restarts, since a restart forgets every alarm. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+
     <application
         android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"
@@ -29,6 +36,18 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- The birthday alarm, and the restart and update that clear it.
+             Not exported: the system still delivers its own broadcasts to it,
+             but no other app can set it off. -->
+        <receiver
+            android:name=".reminders.BirthdayReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
 
         <!-- Handing a document to whatever else on the phone can read it.
              Not exported: the receiving app gets a one-off read grant on the

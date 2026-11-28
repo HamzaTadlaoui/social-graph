@@ -1,5 +1,8 @@
 package io.github.hamzatadlaoui.socialgraph.ui.settings
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -48,6 +51,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
+import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.hamzatadlaoui.socialgraph.AppLanguage
 import io.github.hamzatadlaoui.socialgraph.R
@@ -55,6 +60,7 @@ import io.github.hamzatadlaoui.socialgraph.export.SealedBackup
 import io.github.hamzatadlaoui.socialgraph.lock.AppLock
 import io.github.hamzatadlaoui.socialgraph.lock.UnlockOutcome
 import io.github.hamzatadlaoui.socialgraph.lock.rememberDeviceUnlock
+import io.github.hamzatadlaoui.socialgraph.reminders.BirthdayReminders
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -75,6 +81,16 @@ fun SettingsScreen(viewModel: SettingsViewModel, onOpenGenders: () -> Unit, onBa
     val restore = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument(),
     ) { uri -> viewModel.restoreFrom(context, uri) }
+
+    // octet-stream rather than a GEDCOM type of its own: file managers know
+    // none, and some would add ".txt" to a name given as text.
+    val exportFamily = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/octet-stream"),
+    ) { uri -> viewModel.exportFamilyTo(context, uri) }
+
+    val importFamily = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument(),
+    ) { uri -> viewModel.importFamilyFrom(context, uri) }
 
     val message = viewModel.message
     val messageText = when {
@@ -116,6 +132,41 @@ fun SettingsScreen(viewModel: SettingsViewModel, onOpenGenders: () -> Unit, onBa
     }
 
     var askingExportPassword by remember { mutableStateOf(false) }
+
+    var remindersOn by remember { mutableStateOf(BirthdayReminders.isOn(context)) }
+    val askNotifications = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        if (granted) {
+            viewModel.setReminders(context, true)
+            remindersOn = true
+        } else {
+            viewModel.say(R.string.reminders_need_permission)
+        }
+    }
+    // Android 13 and later ask about notifications; this is the moment the
+    // app has a reason to, so it asks now and not at first launch.
+    val toggleReminders: () -> Unit = {
+        when {
+            remindersOn -> {
+                viewModel.setReminders(context, false)
+                remindersOn = false
+            }
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
+                PackageManager.PERMISSION_GRANTED ->
+                askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
+            else -> {
+                viewModel.setReminders(context, true)
+                remindersOn = true
+                // Before Android 13 nothing is asked, but notifications can
+                // still have been switched off for the app in the phone's settings.
+                if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) {
+                    viewModel.say(R.string.reminders_need_permission)
+                }
+            }
+        }
+    }
 
     Scaffold(
         topBar = {
@@ -174,6 +225,13 @@ fun SettingsScreen(viewModel: SettingsViewModel, onOpenGenders: () -> Unit, onBa
                 )
             }
             HorizontalDivider()
+            SwitchItem(
+                title = stringResource(R.string.reminders),
+                subtitle = stringResource(R.string.reminders_hint),
+                checked = remindersOn,
+                onToggle = toggleReminders,
+            )
+            HorizontalDivider()
             Item(
                 title = stringResource(R.string.export_backup),
                 subtitle = stringResource(R.string.export_backup_hint),
@@ -184,6 +242,19 @@ fun SettingsScreen(viewModel: SettingsViewModel, onOpenGenders: () -> Unit, onBa
                 title = stringResource(R.string.restore_backup),
                 subtitle = stringResource(R.string.restore_backup_hint),
                 onClick = { if (!viewModel.busy) restore.launch(arrayOf("application/zip", "application/octet-stream")) },
+            )
+            HorizontalDivider()
+            Item(
+                title = stringResource(R.string.gedcom_export),
+                subtitle = stringResource(R.string.gedcom_export_hint),
+                onClick = { if (!viewModel.busy) exportFamily.launch(viewModel.suggestedFamilyFileName()) },
+            )
+            HorizontalDivider()
+            Item(
+                title = stringResource(R.string.gedcom_import),
+                subtitle = stringResource(R.string.gedcom_import_hint),
+                // Every type: phones label a .ged file as anything from text to nothing at all.
+                onClick = { if (!viewModel.busy) importFamily.launch(arrayOf("*/*")) },
             )
             HorizontalDivider()
             Text(
@@ -414,6 +485,27 @@ private fun delayName(minutes: Int): String =
     } else {
         pluralStringResource(R.plurals.lock_after_minutes, minutes, minutes)
     }
+
+@Composable
+private fun SwitchItem(title: String, subtitle: String, checked: Boolean, onToggle: () -> Unit) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onToggle)
+            .padding(16.dp),
+    ) {
+        Column(modifier = Modifier.weight(1f).padding(end = 16.dp)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge)
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Switch(checked = checked, onCheckedChange = { onToggle() })
+    }
+}
 
 @Composable
 private fun Item(title: String, subtitle: String, onClick: () -> Unit) {

@@ -153,6 +153,16 @@
     <string name="backup_failed">Could not write the backup.</string>
     <string name="restore_done">Restored %1$s.</string>
     <string name="restore_failed">That file did not hold a backup this app can read.</string>
+    <string name="gedcom_export">Export the family tree (GEDCOM)</string>
+    <string name="gedcom_export_hint">Parents, children and couples, as a .ged file that any family-tree app opens. Friends and coworkers are left out.</string>
+    <string name="gedcom_import">Import a family tree (GEDCOM)</string>
+    <string name="gedcom_import_hint">Adds the people and ties in a .ged file from another family-tree app. Nobody already here is changed.</string>
+    <string name="gedcom_exported">Family tree written: %1$s.</string>
+    <string name="gedcom_export_empty">Nobody has a family tie yet, so there is no family tree to write.</string>
+    <string name="gedcom_export_failed">Could not write the family tree.</string>
+    <string name="gedcom_imported">Added from the family tree: %1$s.</string>
+    <string name="gedcom_import_nobody_new">Everyone in that family tree was already here. Any ties missing between them were added.</string>
+    <string name="gedcom_import_failed">That file is not a family tree this app can read.</string>
     <string name="privacy_note">Everything stays on this phone. The app has no internet permission, so it could not send your notes anywhere even if it wanted to.</string>
 
     <!-- The document shelf. -->
@@ -470,6 +480,18 @@
     <plurals name="birthday_in_days">
         <item quantity="one">In %1$s day</item>
         <item quantity="other">In %1$s days</item>
+    </plurals>
+
+    <!-- Birthday reminders: a notification on the morning of the day. -->
+    <string name="reminders">Birthday reminders</string>
+    <string name="reminders_hint">A notification on the morning of each birthday. The lock screen only says there is one, not whose.</string>
+    <string name="reminders_need_permission">Notifications are off for this app, so it has no way to remind you.</string>
+    <string name="reminder_channel">Birthdays</string>
+    <string name="reminder_channel_hint">On the morning of someone\'s birthday</string>
+    <string name="reminder_one">%1$s\'s birthday</string>
+    <plurals name="reminder_count">
+        <item quantity="one">A birthday today</item>
+        <item quantity="other">%1$s birthdays today</item>
     </plurals>
 
     <!-- The timeline. -->
