@@ -10,11 +10,17 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.hamzatadlaoui.socialgraph.R
 import io.github.hamzatadlaoui.socialgraph.data.DocumentStore
+import io.github.hamzatadlaoui.socialgraph.data.EventPhotoFiling
 import io.github.hamzatadlaoui.socialgraph.data.PeopleRepository
 import io.github.hamzatadlaoui.socialgraph.data.PhotoStore
 import io.github.hamzatadlaoui.socialgraph.export.Backup
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import io.github.hamzatadlaoui.socialgraph.model.Gender
 import kotlinx.coroutines.withContext
 
 class SettingsViewModel(
@@ -22,6 +28,11 @@ class SettingsViewModel(
     private val photos: PhotoStore,
     private val files: DocumentStore,
 ) : ViewModel() {
+
+    /** How many people nobody has said are a man or a woman - what the "Men and women" row counts. */
+    val unsetGenders: StateFlow<Int> = repository.people()
+        .map { people -> people.count { it.effectiveGender == Gender.UNKNOWN } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
 
     /** What just happened, shown once and then cleared. */
     var message by mutableStateOf<Message?>(null)
@@ -78,6 +89,9 @@ class SettingsViewModel(
             // Events after people, for the same reason an attendee needs both
             // ends to exist already.
             repository.restoreEvents(restored.events, restored.attendees, restored.eventPhotos)
+            // A backup from before event photos were filed brings old-style
+            // rows with it; move them onto the shelf like any others.
+            withContext(Dispatchers.IO) { EventPhotoFiling(repository, photos, files).run() }
             message = Message(R.string.restore_done, restored.people.size)
         }
     }

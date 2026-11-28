@@ -37,11 +37,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import io.github.hamzatadlaoui.socialgraph.AppLanguage
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.hamzatadlaoui.socialgraph.R
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen(viewModel: SettingsViewModel, onBack: () -> Unit) {
+fun SettingsScreen(viewModel: SettingsViewModel, onOpenGenders: () -> Unit, onBack: () -> Unit) {
     val context = LocalContext.current
     val snackbars = remember { SnackbarHostState() }
 
@@ -90,6 +91,17 @@ fun SettingsScreen(viewModel: SettingsViewModel, onBack: () -> Unit) {
                 title = stringResource(R.string.language),
                 subtitle = languageName(language),
                 onClick = { choosingLanguage = true },
+            )
+            HorizontalDivider()
+            val unset by viewModel.unsetGenders.collectAsStateWithLifecycle()
+            Item(
+                title = stringResource(R.string.genders_title),
+                subtitle = if (unset == 0) {
+                    stringResource(R.string.genders_all_set)
+                } else {
+                    pluralStringResource(R.plurals.genders_unset, unset, unset)
+                },
+                onClick = onOpenGenders,
             )
             HorizontalDivider()
             Item(

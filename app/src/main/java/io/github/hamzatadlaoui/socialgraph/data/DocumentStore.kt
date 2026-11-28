@@ -83,6 +83,21 @@ class DocumentStore(context: Context) {
      */
     fun orientation(name: String): Int = Images.orientation(file(name))
 
+    /**
+     * Copies a file already on the phone in - an event photo from before
+     * event photos were filed, on its way onto the shelf. The original is
+     * left where it is; the caller deletes it once the copy is recorded.
+     */
+    fun copyIn(source: File, mimeType: String): PickedFile? {
+        root.mkdirs()
+        val extension = source.name.substringAfterLast('.', "").take(EXTENSION_MAX)
+        val name = UUID.randomUUID().toString() + if (extension.isEmpty()) "" else ".$extension"
+        return runCatching {
+            source.copyTo(File(root, name))
+            PickedFile(fileName = name, originalName = source.name, mimeType = mimeType, size = file(name).length())
+        }.onFailure { Log.w(TAG, "Could not file an old event photo", it) }.getOrNull()
+    }
+
     /** The name the picker showed the user, or the last path segment if it will not say. */
     private fun displayName(uri: Uri): String {
         val fromProvider = runCatching {

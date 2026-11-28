@@ -4,6 +4,7 @@ import androidx.annotation.StringRes
 import io.github.hamzatadlaoui.socialgraph.R
 import io.github.hamzatadlaoui.socialgraph.model.Gender
 import io.github.hamzatadlaoui.socialgraph.model.RelationshipType
+import io.github.hamzatadlaoui.socialgraph.model.TieCategory
 
 /**
  * A tie is stored pointing away from the person whose page you are on, so the
@@ -105,30 +106,44 @@ fun RelationshipType.pickerLabel(): Int = when (this) {
     RelationshipType.CUSTOM -> R.string.tie_custom
 }
 
-/**
- * What the picker sorts a relationship type under - sixteen types is too many
- * to scan as one flat list, but five familiar categories is not.
- */
-enum class RelationshipGroup(@param:StringRes val label: Int) {
-    FAMILY(R.string.group_family),
-    PARTNER(R.string.group_partner),
-    SOCIAL(R.string.group_social),
-    WORK(R.string.group_work),
-    OTHER(R.string.group_other),
+/** What each of the seven reads as on its chip, for a man, a woman, or either. */
+@StringRes
+fun TieCategory.label(subject: Gender): Int = when (this) {
+    TieCategory.PARENT -> gendered(subject, R.string.cat_parent, R.string.cat_parent_m, R.string.cat_parent_f)
+    TieCategory.CHILD -> gendered(subject, R.string.cat_child, R.string.cat_child_m, R.string.cat_child_f)
+    TieCategory.SIBLING -> gendered(subject, R.string.cat_sibling, R.string.cat_sibling_m, R.string.cat_sibling_f)
+    TieCategory.PARTNER -> gendered(subject, R.string.cat_partner, R.string.cat_partner_m, R.string.cat_partner_f)
+    TieCategory.FRIEND -> gendered(subject, R.string.cat_friend, R.string.cat_friend_m, R.string.cat_friend_f)
+    TieCategory.WORK -> R.string.cat_work
+    TieCategory.OTHER -> R.string.cat_other
 }
 
-fun RelationshipType.pickerGroup(): RelationshipGroup = when (this) {
-    RelationshipType.PARENT_OF, RelationshipType.CHILD_OF,
-    RelationshipType.SIBLING_OF, RelationshipType.TWIN_OF,
-    -> RelationshipGroup.FAMILY
-    RelationshipType.PARTNER_OF, RelationshipType.SPOUSE_OF, RelationshipType.FIANCE_OF,
-    RelationshipType.EX_PARTNER_OF, RelationshipType.WIDOWED_OF,
-    -> RelationshipGroup.PARTNER
-    RelationshipType.FRIEND_OF, RelationshipType.NEIGHBOUR_OF, RelationshipType.KNOWS ->
-        RelationshipGroup.SOCIAL
-    RelationshipType.COWORKER_OF, RelationshipType.EMPLOYER_OF, RelationshipType.EMPLOYEE_OF ->
-        RelationshipGroup.WORK
-    RelationshipType.CUSTOM -> RelationshipGroup.OTHER
+/**
+ * The second choice under a category with more than one kind: how a
+ * partnership stands (married, together, engaged, ended, widowed), what sort
+ * of acquaintance, which way round a job goes. Worded for the subject.
+ */
+@StringRes
+fun RelationshipType.shortLabel(subject: Gender): Int = when (this) {
+    RelationshipType.SPOUSE_OF -> gendered(subject, R.string.kind_married, R.string.kind_married_m, R.string.kind_married_f)
+    RelationshipType.PARTNER_OF -> R.string.kind_together
+    RelationshipType.FIANCE_OF -> gendered(subject, R.string.kind_engaged, R.string.kind_engaged_m, R.string.kind_engaged_f)
+    RelationshipType.EX_PARTNER_OF -> R.string.kind_ended
+    RelationshipType.WIDOWED_OF -> gendered(subject, R.string.kind_widowed, R.string.kind_widowed_m, R.string.kind_widowed_f)
+    RelationshipType.FRIEND_OF -> gendered(subject, R.string.kind_friend, R.string.kind_friend_m, R.string.kind_friend_f)
+    RelationshipType.NEIGHBOUR_OF -> gendered(subject, R.string.kind_neighbour, R.string.kind_neighbour_m, R.string.kind_neighbour_f)
+    RelationshipType.KNOWS -> R.string.kind_acquaintance
+    RelationshipType.COWORKER_OF -> gendered(subject, R.string.kind_colleague, R.string.kind_colleague_m, R.string.kind_colleague_f)
+    RelationshipType.EMPLOYER_OF -> gendered(subject, R.string.kind_employs, R.string.kind_employs_m, R.string.kind_employs_f)
+    RelationshipType.EMPLOYEE_OF -> gendered(subject, R.string.kind_works_for, R.string.kind_works_for_m, R.string.kind_works_for_f)
+    else -> pickerLabel(subject)
+}
+
+@StringRes
+private fun gendered(subject: Gender, neutral: Int, man: Int, woman: Int): Int = when (subject) {
+    Gender.MAN -> man
+    Gender.WOMAN -> woman
+    Gender.UNKNOWN -> neutral
 }
 
 /**

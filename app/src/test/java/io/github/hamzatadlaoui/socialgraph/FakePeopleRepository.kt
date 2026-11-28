@@ -14,6 +14,7 @@ import io.github.hamzatadlaoui.socialgraph.model.FuzzyDate
 import io.github.hamzatadlaoui.socialgraph.model.RelationshipType
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 
 /**
@@ -132,6 +133,17 @@ class FakePeopleRepository(initialPeople: List<PersonEntity> = emptyList()) : Pe
     override suspend fun deleteDocument(document: DocumentEntity) {
         documents.value = documents.value.filterNot { it.id == document.id }
         documentTags.value = documentTags.value.filterNot { it.documentId == document.id }
+        eventPhotos.value = eventPhotos.value.filterNot { it.documentId == document.id }
+    }
+
+    override fun eventsWithDocument(documentId: String): Flow<List<EventEntity>> =
+        combine(events, eventPhotos) { all, photos ->
+            val ids = photos.filter { it.documentId == documentId }.map { it.eventId }.toSet()
+            all.filter { it.id in ids }
+        }
+
+    override suspend fun unlinkEventDocument(eventId: String, documentId: String) {
+        eventPhotos.value = eventPhotos.value.filterNot { it.eventId == eventId && it.documentId == documentId }
     }
 
     override suspend fun tag(tag: DocumentTagEntity) {

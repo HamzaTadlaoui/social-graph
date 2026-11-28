@@ -83,4 +83,22 @@ interface EventDao {
 
     @Query("SELECT * FROM event_photos")
     suspend fun photoSnapshot(): List<EventPhotoEntity>
+
+    /** The events a filed document is a photo of - usually one, but nothing says so. */
+    @Query(
+        """
+        SELECT e.* FROM events e
+        JOIN event_photos p ON p.eventId = e.id
+        WHERE p.documentId = :documentId
+        GROUP BY e.id
+        """,
+    )
+    fun eventsWithDocument(documentId: String): Flow<List<EventEntity>>
+
+    @Query("DELETE FROM event_photos WHERE eventId = :eventId AND documentId = :documentId")
+    suspend fun unlinkDocument(eventId: String, documentId: String)
+
+    /** A document deleted from Files is no longer a photo of anything. */
+    @Query("DELETE FROM event_photos WHERE documentId = :documentId")
+    suspend fun deletePhotosOfDocument(documentId: String)
 }

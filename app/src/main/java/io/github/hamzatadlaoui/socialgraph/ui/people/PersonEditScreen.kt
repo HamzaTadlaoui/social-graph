@@ -37,6 +37,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
+import kotlinx.coroutines.flow.StateFlow
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -161,7 +165,32 @@ fun PersonEditScreen(
                 label = R.string.field_name,
                 modifier = Modifier.focusRequester(nameFocus),
             )
-            FamilyNameField(viewModel)
+            FamilyNameField(
+                value = form.lastName,
+                onValueChange = { text -> viewModel.update { it.copy(lastName = text) } },
+                label = R.string.field_last_name,
+                ranked = viewModel.familyNames,
+                fromParents = viewModel.parentFamilyNames,
+            )
+            // Optional: what an Arabic page shows in place of the two names
+            // above - see PersonEntity.shownName. Laid out right to left
+            // whatever language the app is in, since that is the script typed.
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                Field(
+                    value = form.arabicName,
+                    onValueChange = { text -> viewModel.update { it.copy(arabicName = text) } },
+                    label = R.string.field_arabic_name,
+                )
+            }
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                FamilyNameField(
+                    value = form.arabicLastName,
+                    onValueChange = { text -> viewModel.update { it.copy(arabicLastName = text) } },
+                    label = R.string.field_arabic_last_name,
+                    ranked = viewModel.arabicFamilyNames,
+                    fromParents = viewModel.parentArabicFamilyNames,
+                )
+            }
             Field(
                 value = form.nickname,
                 onValueChange = { text -> viewModel.update { it.copy(nickname = text) } },
@@ -263,33 +292,38 @@ fun PersonEditScreen(
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun FamilyNameField(viewModel: PersonEditViewModel) {
-    val form = viewModel.form
-    val familyNames by viewModel.familyNames.collectAsStateWithLifecycle()
-    val parentNames by viewModel.parentFamilyNames.collectAsStateWithLifecycle()
+private fun FamilyNameField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    label: Int,
+    ranked: StateFlow<List<String>>,
+    fromParents: StateFlow<List<ParentFamilyName>>,
+) {
+    val familyNames by ranked.collectAsStateWithLifecycle()
+    val parentNames by fromParents.collectAsStateWithLifecycle()
     var focused by remember { mutableStateOf(false) }
 
-    val typed = FamilyNames.fold(form.lastName.trim())
-    val fromParents = parentNames.filterNot { FamilyNames.fold(it.familyName) == typed }
+    val typed = FamilyNames.fold(value.trim())
+    val offered = parentNames.filterNot { FamilyNames.fold(it.familyName) == typed }
     val frequent = if (focused) {
-        FamilyNames.suggest(familyNames, form.lastName)
-            .filterNot { name -> fromParents.any { FamilyNames.fold(it.familyName) == FamilyNames.fold(name) } }
+        FamilyNames.suggest(familyNames, value)
+            .filterNot { name -> offered.any { FamilyNames.fold(it.familyName) == FamilyNames.fold(name) } }
     } else {
         emptyList()
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Field(
-            value = form.lastName,
-            onValueChange = { text -> viewModel.update { it.copy(lastName = text) } },
-            label = R.string.field_last_name,
+            value = value,
+            onValueChange = onValueChange,
+            label = label,
             modifier = Modifier.onFocusChanged { focused = it.isFocused },
         )
-        if (fromParents.isNotEmpty() || frequent.isNotEmpty()) {
+        if (offered.isNotEmpty() || frequent.isNotEmpty()) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                for (offer in fromParents) {
+                for (offer in offered) {
                     AssistChip(
-                        onClick = { viewModel.update { it.copy(lastName = offer.familyName) } },
+                        onClick = { onValueChange(offer.familyName) },
                         label = {
                             Text(
                                 if (offer.isFather) {
@@ -310,7 +344,7 @@ private fun FamilyNameField(viewModel: PersonEditViewModel) {
                 }
                 for (name in frequent) {
                     SuggestionChip(
-                        onClick = { viewModel.update { it.copy(lastName = name) } },
+                        onClick = { onValueChange(name) },
                         label = { Text(name) },
                     )
                 }

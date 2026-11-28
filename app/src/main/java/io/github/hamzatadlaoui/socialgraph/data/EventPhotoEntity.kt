@@ -26,7 +26,18 @@ import java.util.UUID
 data class EventPhotoEntity(
     @PrimaryKey val id: String = newId(),
     val eventId: String,
-    val fileName: String,
+    /**
+     * A photo in the [PhotoStore], for the rows made before event photos
+     * were filed as documents; empty for every row since. See
+     * [EventPhotoFiling], which moves the old ones across.
+     */
+    val fileName: String = "",
+    /**
+     * The document this photo is, on the Files shelf - where it can be
+     * tagged like any other picture. Empty only on rows still waiting to be
+     * moved across.
+     */
+    val documentId: String = "",
     val addedAt: Long = 0L,
 ) {
     companion object {

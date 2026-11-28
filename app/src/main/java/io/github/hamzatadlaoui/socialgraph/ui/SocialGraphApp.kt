@@ -15,6 +15,8 @@ import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.res.booleanResource
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -47,6 +49,8 @@ import io.github.hamzatadlaoui.socialgraph.ui.family.FamilyScreen
 import io.github.hamzatadlaoui.socialgraph.ui.family.FamilyViewModel
 import io.github.hamzatadlaoui.socialgraph.ui.graph.GraphScreen
 import io.github.hamzatadlaoui.socialgraph.ui.graph.GraphViewModel
+import io.github.hamzatadlaoui.socialgraph.ui.people.GendersScreen
+import io.github.hamzatadlaoui.socialgraph.ui.people.GendersViewModel
 import io.github.hamzatadlaoui.socialgraph.ui.people.PeopleListScreen
 import io.github.hamzatadlaoui.socialgraph.ui.people.PeopleViewModel
 import io.github.hamzatadlaoui.socialgraph.ui.people.PersonEditScreen
@@ -57,6 +61,8 @@ import io.github.hamzatadlaoui.socialgraph.ui.person.PersonProfileScreen
 import io.github.hamzatadlaoui.socialgraph.ui.person.PersonProfileViewModel
 import io.github.hamzatadlaoui.socialgraph.ui.settings.SettingsScreen
 import io.github.hamzatadlaoui.socialgraph.ui.settings.SettingsViewModel
+import io.github.hamzatadlaoui.socialgraph.ui.timeline.TimelineScreen
+import io.github.hamzatadlaoui.socialgraph.ui.timeline.TimelineViewModel
 
 private object Routes {
     const val PEOPLE = "people"
@@ -72,6 +78,8 @@ private object Routes {
     const val PROFILE = "person"
     const val ADD_TIE = "tie"
     const val SETTINGS = "settings"
+    const val GENDERS = "genders"
+    const val TIMELINE = "timeline"
     const val PERSON_ID = "personId"
 
     /** Passing no id means a new person. */
@@ -84,6 +92,9 @@ private object Routes {
     fun document(documentId: String) = "$DOCUMENT/$documentId"
 
     fun event(eventId: String) = "$EVENT/$eventId"
+
+    /** No person means everyone's. */
+    fun timeline(personId: String? = null) = "$TIMELINE?$PERSON_ID=${personId.orEmpty()}"
 }
 
 private data class Tab(val route: String, val label: Int, val icon: ImageVector)
@@ -98,6 +109,15 @@ private val tabs = listOf(
 
 @Composable
 fun SocialGraphApp(container: AppContainer) {
+    // Read from resources rather than decided here: true where the app speaks
+    // Arabic, so names come out in Arabic script wherever people have them.
+    CompositionLocalProvider(LocalArabicNames provides booleanResource(R.bool.prefer_arabic_names)) {
+        AppNavigation(container)
+    }
+}
+
+@Composable
+private fun AppNavigation(container: AppContainer) {
     val navController = rememberNavController()
     val entry by navController.currentBackStackEntryAsState()
     val route = entry?.destination?.route
@@ -161,7 +181,43 @@ fun SocialGraphApp(container: AppContainer) {
                         }
                     },
                 )
-                SettingsScreen(viewModel = viewModel, onBack = { navController.popBackStack() })
+                SettingsScreen(
+                    viewModel = viewModel,
+                    onOpenGenders = { navController.navigate(Routes.GENDERS) },
+                    onBack = { navController.popBackStack() },
+                )
+            }
+
+            composable(
+                route = "${Routes.TIMELINE}?${Routes.PERSON_ID}={${Routes.PERSON_ID}}",
+                arguments = listOf(
+                    navArgument(Routes.PERSON_ID) {
+                        type = NavType.StringType
+                        defaultValue = ""
+                    },
+                ),
+            ) { backStackEntry ->
+                val personId = backStackEntry.arguments?.getString(Routes.PERSON_ID)?.takeIf { it.isNotEmpty() }
+                val viewModel: TimelineViewModel = viewModel(
+                    factory = viewModelFactory {
+                        initializer { TimelineViewModel(container.repository, personId) }
+                    },
+                )
+                TimelineScreen(
+                    viewModel = viewModel,
+                    onOpenPerson = { id -> navController.navigate(Routes.profile(id)) },
+                    onOpenEvent = { id -> navController.navigate(Routes.event(id)) },
+                    onBack = { navController.popBackStack() },
+                )
+            }
+
+            composable(Routes.GENDERS) {
+                val viewModel: GendersViewModel = viewModel(
+                    factory = viewModelFactory {
+                        initializer { GendersViewModel(container.repository) }
+                    },
+                )
+                GendersScreen(viewModel = viewModel, photos = container.photos, onBack = { navController.popBackStack() })
             }
 
             composable(Routes.GRAPH) {
@@ -225,6 +281,7 @@ fun SocialGraphApp(container: AppContainer) {
                     files = container.documents,
                     photos = container.photos,
                     onOpenPerson = { id -> navController.navigate(Routes.profile(id)) },
+                    onOpenEvent = { id -> navController.navigate(Routes.event(id)) },
                     onDeleted = { navController.popBackStack() },
                     onBack = { navController.popBackStack() },
                 )
@@ -239,6 +296,7 @@ fun SocialGraphApp(container: AppContainer) {
                 EventsScreen(
                     viewModel = viewModel,
                     onOpenEvent = { id -> navController.navigate(Routes.event(id)) },
+                    onOpenTimeline = { navController.navigate(Routes.timeline()) },
                 )
             }
 
@@ -249,13 +307,15 @@ fun SocialGraphApp(container: AppContainer) {
                 val eventId = backStackEntry.arguments?.getString(Routes.EVENT_ID).orEmpty()
                 val viewModel: EventViewModel = viewModel(
                     factory = viewModelFactory {
-                        initializer { EventViewModel(container.repository, eventId, container.photos) }
+                        initializer { EventViewModel(container.repository, eventId, container.photos, container.documents) }
                     },
                 )
                 EventScreen(
                     viewModel = viewModel,
                     photos = container.photos,
+                    files = container.documents,
                     onOpenPerson = { id -> navController.navigate(Routes.profile(id)) },
+                    onOpenDocument = { id -> navController.navigate(Routes.document(id)) },
                     onDeleted = { navController.popBackStack() },
                     onBack = { navController.popBackStack() },
                 )
@@ -333,6 +393,7 @@ fun SocialGraphApp(container: AppContainer) {
                     files = container.documents,
                     onOpenDocument = { id -> navController.navigate(Routes.document(id)) },
                     onEdit = { navController.navigate(Routes.edit(personId)) },
+                    onOpenTimeline = { navController.navigate(Routes.timeline(personId)) },
                     onAddRelationship = { navController.navigate(Routes.addTie(personId)) },
                     // Walking to a neighbour keeps the trail, so Back retraces it.
                     onOpenPerson = { other -> navController.navigate(Routes.profile(other)) },
@@ -361,7 +422,7 @@ fun SocialGraphApp(container: AppContainer) {
 
                 AddRelationshipScreen(
                     viewModel = viewModel,
-                    subjectName = subject?.fullName.orEmpty(),
+                    subjectName = subject?.name().orEmpty(),
                     photos = container.photos,
                     onDone = { navController.popBackStack() },
                     onBack = { navController.popBackStack() },

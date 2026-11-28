@@ -28,6 +28,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.OpenInNew
 import androidx.compose.material.icons.filled.PersonAdd
@@ -78,6 +79,11 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.hamzatadlaoui.socialgraph.R
+import io.github.hamzatadlaoui.socialgraph.ui.events.displayTitle
+import io.github.hamzatadlaoui.socialgraph.ui.events.icon
+import io.github.hamzatadlaoui.socialgraph.ui.LocalArabicNames
+import io.github.hamzatadlaoui.socialgraph.ui.name
+import io.github.hamzatadlaoui.socialgraph.ui.firstName
 import io.github.hamzatadlaoui.socialgraph.data.DocumentStore
 import io.github.hamzatadlaoui.socialgraph.data.PhotoStore
 import io.github.hamzatadlaoui.socialgraph.model.Corner
@@ -104,10 +110,12 @@ fun DocumentScreen(
     files: DocumentStore,
     photos: PhotoStore,
     onOpenPerson: (String) -> Unit,
+    onOpenEvent: (String) -> Unit,
     onDeleted: () -> Unit,
     onBack: () -> Unit,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val events by viewModel.events.collectAsStateWithLifecycle()
     val draft by viewModel.draft.collectAsStateWithLifecycle()
     val context = LocalContext.current
     var confirmDelete by remember { mutableStateOf(false) }
@@ -175,7 +183,7 @@ fun DocumentScreen(
                 if (open != null && open.valid) {
                     val who = state.tagged.firstOrNull { it.tag.id == open.tagId }
                     EditingBar(
-                        name = who?.person?.fullName,
+                        name = who?.person?.name(),
                         canCrop = who != null,
                         onName = { picking = true },
                         onUseAsPhoto = { who?.let { viewModel.useAsPhoto(it) } },
@@ -219,6 +227,35 @@ fun DocumentScreen(
                 }
             }
 
+            // The other end of an event photo: which events this is a picture
+            // of, and a way to take it off one without throwing it away.
+            if (events.isNotEmpty()) {
+                HorizontalDivider()
+                Text(
+                    text = stringResource(R.string.in_events),
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp),
+                )
+                for (event in events) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onOpenEvent(event.id) }
+                            .padding(start = 16.dp, top = 4.dp, bottom = 4.dp),
+                    ) {
+                        Icon(event.kind.icon, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(event.displayTitle(), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                        IconButton(onClick = { viewModel.unlinkEvent(event.id) }) {
+                            Icon(Icons.Default.Close, stringResource(R.string.remove_from_event))
+                        }
+                    }
+                }
+                HorizontalDivider()
+            }
+
             for (tagged in state.tagged) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -228,9 +265,9 @@ fun DocumentScreen(
                         .clickable { onOpenPerson(tagged.person.id) }
                         .padding(horizontal = 16.dp, vertical = 8.dp),
                 ) {
-                    Avatar(tagged.person.displayName, tagged.person.photo, photos, size = 40.dp)
+                    Avatar(tagged.person.firstName(), tagged.person.photo, photos, size = 40.dp)
                     Column(modifier = Modifier.weight(1f)) {
-                        Text(tagged.person.fullName, style = MaterialTheme.typography.bodyLarge)
+                        Text(tagged.person.name(), style = MaterialTheme.typography.bodyLarge)
                         if (tagged.tag.whole) {
                             Text(
                                 text = stringResource(R.string.tagged_here),
@@ -308,6 +345,7 @@ private fun TaggableImage(
     var viewSize by remember { mutableStateOf(IntSize.Zero) }
 
     val measurer = rememberTextMeasurer()
+    val arabicNames = LocalArabicNames.current
     val accent = MaterialTheme.colorScheme.primary
     val editing = MaterialTheme.colorScheme.tertiary
     val labelColour = MaterialTheme.colorScheme.onSurface
@@ -448,7 +486,7 @@ private fun TaggableImage(
                 )
                 drawRect(accent, box.topLeft, box.size, style = Stroke(width = 2f))
                 drawBrackets(box, accent, 3f)
-                drawLabel(measurer, person.displayName, box, plate, labelColour)
+                drawLabel(measurer, person.shownFirstName(arabicNames), box, plate, labelColour)
             }
 
             // The one being worked on: amber, with corners to take hold of.
@@ -531,7 +569,7 @@ private fun PersonPicker(
 ) {
     var term by remember { mutableStateOf("") }
     val shown = remember(term, people) {
-        if (term.isBlank()) people else people.filter { it.fullName.contains(term, ignoreCase = true) }
+        if (term.isBlank()) people else people.filter { it.answersTo(term) }
     }
 
     AlertDialog(
@@ -556,8 +594,8 @@ private fun PersonPicker(
                                 .clickable { onPick(person.id) }
                                 .padding(vertical = 8.dp),
                         ) {
-                            Avatar(person.displayName, person.photo, photos, size = 36.dp)
-                            Text(person.fullName, style = MaterialTheme.typography.bodyLarge)
+                            Avatar(person.firstName(), person.photo, photos, size = 36.dp)
+                            Text(person.name(), style = MaterialTheme.typography.bodyLarge)
                         }
                     }
                 }

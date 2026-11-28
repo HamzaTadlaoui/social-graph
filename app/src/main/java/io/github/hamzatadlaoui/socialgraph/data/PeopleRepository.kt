@@ -135,6 +135,12 @@ interface PeopleRepository {
 
     suspend fun removeEventPhoto(photoId: String)
 
+    /** The events [documentId] is a photo of. */
+    fun eventsWithDocument(documentId: String): Flow<List<EventEntity>>
+
+    /** Takes a photo off an event and leaves it on the Files shelf. */
+    suspend fun unlinkEventDocument(eventId: String, documentId: String)
+
     suspend fun eventSnapshot(): Triple<List<EventEntity>, List<EventAttendeeEntity>, List<EventPhotoEntity>>
 
     suspend fun restoreEvents(
@@ -260,7 +266,10 @@ class RoomPeopleRepository(
         return stamped
     }
 
-    override suspend fun deleteDocument(document: DocumentEntity) = documents.delete(document)
+    override suspend fun deleteDocument(document: DocumentEntity) {
+        events.deletePhotosOfDocument(document.id)
+        documents.delete(document)
+    }
 
     override suspend fun tag(tag: DocumentTagEntity) = documents.upsertTag(tag)
 
@@ -338,6 +347,12 @@ class RoomPeopleRepository(
     }
 
     override suspend fun removeEventPhoto(photoId: String) = events.deletePhoto(photoId)
+
+    override fun eventsWithDocument(documentId: String): Flow<List<EventEntity>> =
+        events.eventsWithDocument(documentId)
+
+    override suspend fun unlinkEventDocument(eventId: String, documentId: String) =
+        events.unlinkDocument(eventId, documentId)
 
     override suspend fun eventSnapshot():
         Triple<List<EventEntity>, List<EventAttendeeEntity>, List<EventPhotoEntity>> =

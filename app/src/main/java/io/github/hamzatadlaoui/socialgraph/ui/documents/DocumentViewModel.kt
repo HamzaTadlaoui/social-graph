@@ -5,6 +5,9 @@ import androidx.lifecycle.viewModelScope
 import io.github.hamzatadlaoui.socialgraph.data.DocumentEntity
 import io.github.hamzatadlaoui.socialgraph.data.DocumentStore
 import io.github.hamzatadlaoui.socialgraph.data.DocumentTagEntity
+import io.github.hamzatadlaoui.socialgraph.data.EventAttendeeEntity
+import io.github.hamzatadlaoui.socialgraph.data.EventEntity
+import io.github.hamzatadlaoui.socialgraph.data.EventPhotoFiling
 import io.github.hamzatadlaoui.socialgraph.data.PeopleRepository
 import io.github.hamzatadlaoui.socialgraph.data.PersonEntity
 import io.github.hamzatadlaoui.socialgraph.data.PhotoStore
@@ -16,6 +19,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -71,6 +75,28 @@ class DocumentViewModel(
             loading = false,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), DocumentState())
+
+    /** The events this is a photo of; see [EventPhotoFiling]. */
+    val events: StateFlow<List<EventEntity>> = repository.eventsWithDocument(documentId)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    /** Takes it off an event, leaving it here on the shelf. */
+    fun unlinkEvent(eventId: String) {
+        viewModelScope.launch { repository.unlinkEventDocument(eventId, documentId) }
+    }
+
+    /**
+     * Someone tagged in a photo of an event was there: they are marked
+     * present on it too, so tagging the faces in a wedding photo fills in
+     * who came. Nobody is ever unmarked by removing a tag - being in the
+     * room does not depend on being in the picture.
+     */
+    private suspend fun markPresent(personId: String) {
+        for (event in repository.eventsWithDocument(documentId).first()) {
+            val attending = repository.attendeesOn(event.id).first().any { it.personId == personId }
+            if (!attending) repository.attend(EventAttendeeEntity(eventId = event.id, personId = personId))
+        }
+    }
 
     /**
      * The box currently being worked on: freshly drawn, or an existing tag
@@ -156,7 +182,10 @@ class DocumentViewModel(
         _draft.value = current.copy(tagId = tag.id)
         // Drawn on the upright picture, kept against the file's own pixels.
         val stored = tag.stored(state.value.orientation)
-        viewModelScope.launch { repository.tag(stored) }
+        viewModelScope.launch {
+            repository.tag(stored)
+            markPresent(personId)
+        }
     }
 
     /**
@@ -174,6 +203,7 @@ class DocumentViewModel(
                         personId = personId,
                     ),
                 )
+                markPresent(personId)
             }
             _draft.value = null
             return

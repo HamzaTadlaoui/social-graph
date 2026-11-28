@@ -15,7 +15,9 @@ import androidx.compose.material.icons.filled.Event
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material.icons.filled.Timeline
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -45,12 +47,22 @@ import io.github.hamzatadlaoui.socialgraph.data.EventEntity
 fun EventsScreen(
     viewModel: EventsViewModel,
     onOpenEvent: (String) -> Unit,
+    onOpenTimeline: () -> Unit,
 ) {
     val events by viewModel.events.collectAsStateWithLifecycle()
     val months = stringArrayResource(R.array.months).toList()
 
     Scaffold(
-        topBar = { TopAppBar(title = { Text(stringResource(R.string.tab_events)) }) },
+        topBar = {
+            TopAppBar(
+                title = { Text(stringResource(R.string.tab_events)) },
+                actions = {
+                    IconButton(onClick = onOpenTimeline) {
+                        Icon(Icons.Default.Timeline, stringResource(R.string.timeline))
+                    }
+                },
+            )
+        },
         floatingActionButton = {
             FloatingActionButton(onClick = { viewModel.createDraft { onOpenEvent(it.id) } }) {
                 Icon(Icons.Default.Add, stringResource(R.string.add_event))

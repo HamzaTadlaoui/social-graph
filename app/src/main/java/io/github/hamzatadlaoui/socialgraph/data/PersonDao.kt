@@ -18,13 +18,15 @@ interface PersonDao {
     @Query("SELECT * FROM people WHERE id = :id")
     suspend fun find(id: String): PersonEntity?
 
-    /** The list's search box: name, surname and nickname all count (section 8). */
+    /** The list's search box: name, surname and nickname all count (section 8), in either script. */
     @Query(
         """
         SELECT * FROM people
-        WHERE displayName LIKE '%' || :term || '%'
-           OR lastName    LIKE '%' || :term || '%'
-           OR nickname    LIKE '%' || :term || '%'
+        WHERE displayName    LIKE '%' || :term || '%'
+           OR lastName       LIKE '%' || :term || '%'
+           OR nickname       LIKE '%' || :term || '%'
+           OR arabicName     LIKE '%' || :term || '%'
+           OR arabicLastName LIKE '%' || :term || '%'
         ORDER BY displayName COLLATE NOCASE
         """,
     )

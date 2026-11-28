@@ -4,4 +4,7 @@
          the father's line. An Arabic convention, so on in Arabic only; see
          values-ar/bools.xml. -->
     <bool name="show_nasab">false</bool>
+    <!-- Names in Arabic script, where a person has them, in place of the ones
+         typed in Latin script. -->
+    <bool name="prefer_arabic_names">false</bool>
 </resources>

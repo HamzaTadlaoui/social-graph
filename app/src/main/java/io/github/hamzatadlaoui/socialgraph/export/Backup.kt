@@ -34,13 +34,15 @@ import java.util.zip.ZipOutputStream
  *
  * Version 2 added `documents` and `documentTags`. Version 3 added `facts`.
  * Version 4 added `events`, `eventAttendees` and `eventPhotos`. Version 5
- * added a person's `gender` and an event's `kind`. A file from
+ * added a person's `gender` and an event's `kind`. Version 6 added a
+ * person's `arabicName` and `arabicLastName`, and an event photo's
+ * `documentId`, which replaces its `fileName`. A file from
  * an earlier version simply has none of these, and still restores - which
  * is why every reader here is written to find nothing rather than to fail.
  */
 object Backup {
 
-    const val VERSION = 5
+    const val VERSION = 6
     const val JSON_ENTRY = "backup.json"
     const val PHOTOS_ENTRY = "photos/"
     const val DOCUMENTS_ENTRY = "documents/"
@@ -207,6 +209,8 @@ object Backup {
         .put("id", id)
         .put("displayName", displayName)
         .put("lastName", lastName)
+        .put("arabicName", arabicName)
+        .put("arabicLastName", arabicLastName)
         .put("nickname", nickname)
         .put("photo", photo)
         .put("notes", notes)
@@ -228,6 +232,8 @@ object Backup {
             id = id,
             displayName = name,
             lastName = json.optString("lastName"),
+            arabicName = json.optString("arabicName"),
+            arabicLastName = json.optString("arabicLastName"),
             nickname = json.optString("nickname"),
             photo = json.optString("photo"),
             notes = json.optString("notes"),
@@ -385,16 +391,21 @@ object Backup {
         .put("id", id)
         .put("eventId", eventId)
         .put("fileName", fileName)
+        .put("documentId", documentId)
         .put("addedAt", addedAt)
 
     private fun eventPhotoFrom(json: JSONObject): EventPhotoEntity? {
         val id = json.optString("id").ifEmpty { return null }
         val eventId = json.optString("eventId").ifEmpty { return null }
-        val fileName = json.optString("fileName").ifEmpty { return null }
+        val fileName = json.optString("fileName")
+        val documentId = json.optString("documentId")
+        // Older files only ever had a photo of its own; newer ones a document.
+        if (fileName.isEmpty() && documentId.isEmpty()) return null
         return EventPhotoEntity(
             id = id,
             eventId = eventId,
             fileName = fileName,
+            documentId = documentId,
             addedAt = json.optLong("addedAt"),
         )
     }

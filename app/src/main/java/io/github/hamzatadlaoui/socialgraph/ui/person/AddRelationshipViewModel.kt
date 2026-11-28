@@ -10,6 +10,7 @@ import io.github.hamzatadlaoui.socialgraph.data.PersonEntity
 import io.github.hamzatadlaoui.socialgraph.model.FamilyNames
 import io.github.hamzatadlaoui.socialgraph.model.Gender
 import io.github.hamzatadlaoui.socialgraph.model.RelationshipType
+import io.github.hamzatadlaoui.socialgraph.model.TieCategory
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -89,8 +90,49 @@ class AddRelationshipViewModel(
     val subject: StateFlow<PersonEntity?> = repository.person(personId)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
+    /** Which of the seven the current [type] falls under; see [TieCategory]. */
+    val category: TieCategory get() = TieCategory.of(type)
+
+    /**
+     * The subject's gender, when it has not been recorded and is said here
+     * instead - picking "father" rather than "mother" under Parent. Written
+     * onto the subject along with the tie; a gender already recorded is
+     * never overwritten from this screen.
+     */
+    var subjectGender by mutableStateOf<Gender?>(null)
+        private set
+
+    /** The gender a person created from the search box starts out with. */
+    var newPersonGender by mutableStateOf(Gender.UNKNOWN)
+        private set
+
     fun onTypeChange(type: RelationshipType) {
         this.type = type
+    }
+
+    /** Picking a category keeps the precise kind when it still fits, and otherwise starts from its default. */
+    fun onCategoryChange(category: TieCategory) {
+        if (type !in category.kinds) type = category.default
+    }
+
+    fun onSubjectGenderChange(gender: Gender) {
+        subjectGender = if (subjectGender == gender) null else gender
+    }
+
+    fun onNewPersonGenderChange(gender: Gender) {
+        newPersonGender = if (newPersonGender == gender) Gender.UNKNOWN else gender
+    }
+
+    /** The subject as this screen currently sees them: their record, plus a gender said here. */
+    fun withPendingGender(subject: PersonEntity?): PersonEntity? {
+        val said = subjectGender ?: return subject
+        return if (subject != null && subject.gender == Gender.UNKNOWN) subject.copy(gender = said) else subject
+    }
+
+    private suspend fun recordSubjectGender() {
+        val said = subjectGender ?: return
+        val subject = repository.find(personId) ?: return
+        if (subject.gender == Gender.UNKNOWN) repository.save(subject.copy(gender = said))
     }
 
     fun onCustomLabelChange(label: String) {
@@ -103,6 +145,7 @@ class AddRelationshipViewModel(
 
     fun linkTo(otherId: String, onLinked: () -> Unit) {
         viewModelScope.launch {
+            recordSubjectGender()
             repository.link(personId, otherId, type, customLabel.trim())
             finishLinking(otherId, onLinked)
         }
@@ -117,9 +160,15 @@ class AddRelationshipViewModel(
         val trimmed = name.trim()
         if (trimmed.isEmpty()) return
         viewModelScope.launch {
-            val family = inheritedFamilyName(repository.find(personId), type)
+            recordSubjectGender()
+            val subjectNow = repository.find(personId)
+            val family = inheritedFamilyName(subjectNow, type)
             val (first, last) = FamilyNames.split(trimmed, family)
-            val created = repository.save(PersonEntity(displayName = first, lastName = last))
+            // A father's Arabic family name comes down with his Latin one.
+            val arabicFamily = if (family.isNotEmpty()) subjectNow?.arabicLastName?.trim().orEmpty() else ""
+            val created = repository.save(
+                PersonEntity(displayName = first, lastName = last, arabicLastName = arabicFamily, gender = newPersonGender),
+            )
             repository.link(personId, created.id, type, customLabel.trim())
             finishLinking(created.id, onLinked)
         }

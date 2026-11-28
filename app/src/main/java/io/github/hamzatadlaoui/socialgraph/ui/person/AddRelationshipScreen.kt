@@ -16,6 +16,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
@@ -35,10 +36,13 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.hamzatadlaoui.socialgraph.R
+import io.github.hamzatadlaoui.socialgraph.ui.name
+import io.github.hamzatadlaoui.socialgraph.ui.firstName
 import io.github.hamzatadlaoui.socialgraph.data.PhotoStore
 import io.github.hamzatadlaoui.socialgraph.model.FamilyNames
 import io.github.hamzatadlaoui.socialgraph.model.Gender
 import io.github.hamzatadlaoui.socialgraph.model.RelationshipType
+import io.github.hamzatadlaoui.socialgraph.model.TieCategory
 import io.github.hamzatadlaoui.socialgraph.ui.Avatar
 
 /**
@@ -87,16 +91,20 @@ fun AddRelationshipScreen(
             }
 
             item {
-                // A dropdown stopped being enough once the list of kinds grew
-                // past a dozen - a menu that has to be opened, then
-                // scrolled, then closed is more steps than picking a kind of
-                // tie should take. Every kind sits here instead, grouped
-                // into the handful of categories a person already thinks
-                // in, one tap away.
-                RelationshipTypeChips(
+                // Seven chips, not sixteen: what the tie *is*, with how it
+                // stands asked second and only where there is a second
+                // question - see TieCategory. Genders do the rest of the
+                // work: "father" rather than "parent" needs no chip of its own.
+                val seen = viewModel.withPendingGender(subject)
+                TiePicker(
                     selected = viewModel.type,
-                    subjectGender = subject?.effectiveGender ?: Gender.UNKNOWN,
-                    onSelect = viewModel::onTypeChange,
+                    subjectName = subject?.firstName().orEmpty(),
+                    subjectGender = seen?.effectiveGender ?: Gender.UNKNOWN,
+                    askGender = subject != null && subject?.effectiveGender == Gender.UNKNOWN,
+                    pendingGender = viewModel.subjectGender,
+                    onCategory = viewModel::onCategoryChange,
+                    onKind = viewModel::onTypeChange,
+                    onGender = viewModel::onSubjectGenderChange,
                 )
             }
 
@@ -122,9 +130,18 @@ fun AddRelationshipScreen(
                 )
             }
 
-            val exactMatch = matches.any { it.fullName.equals(query.trim(), ignoreCase = true) }
+            val exactMatch = matches.any {
+                it.fullName.equals(query.trim(), ignoreCase = true) ||
+                    it.shownName(arabic = true).equals(query.trim(), ignoreCase = true)
+            }
             if (query.isNotBlank() && !exactMatch) {
                 item {
+                    // The name exactly as it will be created, family name
+                    // included when a father's child inherits his.
+                    val (first, last) = FamilyNames.split(
+                        query,
+                        inheritedFamilyName(viewModel.withPendingGender(subject), viewModel.type),
+                    )
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(16.dp),
@@ -134,9 +151,6 @@ fun AddRelationshipScreen(
                             .padding(16.dp),
                     ) {
                         Icon(Icons.Default.PersonAdd, null, tint = MaterialTheme.colorScheme.primary)
-                        // The name exactly as it will be created, family name
-                        // included when a father's child inherits his.
-                        val (first, last) = FamilyNames.split(query, inheritedFamilyName(subject, viewModel.type))
                         Text(
                             text = stringResource(
                                 R.string.create_and_link,
@@ -145,6 +159,16 @@ fun AddRelationshipScreen(
                             color = MaterialTheme.colorScheme.primary,
                         )
                     }
+                    // Saying who the new person is now saves a trip to their
+                    // page later, and it is what lets "ibn" find a father.
+                    GenderChips(
+                        label = stringResource(R.string.gender_of, first),
+                        manLabel = stringResource(R.string.gender_man),
+                        womanLabel = stringResource(R.string.gender_woman),
+                        selected = viewModel.newPersonGender.takeIf { it != Gender.UNKNOWN },
+                        onSelect = viewModel::onNewPersonGenderChange,
+                        modifier = Modifier.padding(start = 56.dp, end = 16.dp, bottom = 8.dp),
+                    )
                 }
             }
 
@@ -157,8 +181,8 @@ fun AddRelationshipScreen(
                         .clickable { viewModel.linkTo(person.id, onDone) }
                         .padding(horizontal = 16.dp, vertical = 10.dp),
                 ) {
-                    Avatar(person.fullName, person.photo, photos, size = 40.dp)
-                    Text(person.fullName, style = MaterialTheme.typography.bodyLarge)
+                    Avatar(person.name(), person.photo, photos, size = 40.dp)
+                    Text(person.name(), style = MaterialTheme.typography.bodyLarge)
                 }
             }
         }
@@ -185,57 +209,126 @@ fun AddRelationshipScreen(
 }
 
 /**
- * Every kind of tie, grouped into the handful of categories a person already
- * thinks in and laid out as chips - tap the right one, nothing to open or
- * close first.
+ * The seven categories, then - only where there is one - the second choice
+ * under the picked one, then, for family, whether the subject is the father
+ * or the mother when the app has not been told. The sentence it all adds up
+ * to is spelled out underneath, so "is the widow of" never surprises anyone.
  */
 @Composable
-private fun RelationshipTypeChips(
+private fun TiePicker(
     selected: RelationshipType,
+    subjectName: String,
     subjectGender: Gender,
-    onSelect: (RelationshipType) -> Unit,
+    askGender: Boolean,
+    pendingGender: Gender?,
+    onCategory: (TieCategory) -> Unit,
+    onKind: (RelationshipType) -> Unit,
+    onGender: (Gender) -> Unit,
 ) {
+    val category = TieCategory.of(selected)
     Column(
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-        modifier = Modifier.padding(horizontal = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier.padding(horizontal = 16.dp).padding(top = 8.dp),
     ) {
         Text(
             text = stringResource(R.string.relationship_kind),
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        RelationshipType.entries.groupBy { it.pickerGroup() }.forEach { (group, types) ->
-            Text(
-                text = stringResource(group.label),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.padding(top = 8.dp),
-            )
-            FlowRow(
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            for (option in TieCategory.entries) {
+                Choice(
+                    selected = option == category,
+                    label = stringResource(option.label(subjectGender)),
+                    onClick = { onCategory(option) },
+                )
+            }
+        }
+
+        when (category) {
+            TieCategory.SIBLING -> Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.clickable {
+                    onKind(if (selected == RelationshipType.TWIN_OF) RelationshipType.SIBLING_OF else RelationshipType.TWIN_OF)
+                },
+            ) {
+                Checkbox(checked = selected == RelationshipType.TWIN_OF, onCheckedChange = null)
+                Text(stringResource(R.string.kind_twin), modifier = Modifier.padding(start = 8.dp))
+            }
+            TieCategory.PARTNER, TieCategory.FRIEND, TieCategory.WORK -> FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                for (type in types) {
-                    val isSelected = type == selected
-                    FilterChip(
-                        selected = isSelected,
-                        onClick = { onSelect(type) },
-                        label = { Text(stringResource(type.pickerLabel(subjectGender))) },
-                        leadingIcon = if (isSelected) {
-                            {
-                                Icon(
-                                    Icons.Default.Check,
-                                    null,
-                                    modifier = Modifier.size(FilterChipDefaults.IconSize),
-                                )
-                            }
-                        } else {
-                            null
-                        },
+                for (kind in category.kinds) {
+                    Choice(
+                        selected = kind == selected,
+                        label = stringResource(kind.shortLabel(subjectGender)),
+                        onClick = { onKind(kind) },
                     )
                 }
             }
+            else -> Unit
         }
+
+        if (askGender && category.isFamily) {
+            val (man, woman) = when (category) {
+                TieCategory.PARENT -> R.string.cat_parent_m to R.string.cat_parent_f
+                TieCategory.CHILD -> R.string.cat_child_m to R.string.cat_child_f
+                TieCategory.SIBLING -> R.string.cat_sibling_m to R.string.cat_sibling_f
+                else -> R.string.gender_man to R.string.gender_woman
+            }
+            GenderChips(
+                label = stringResource(R.string.gender_of, subjectName),
+                manLabel = stringResource(man),
+                womanLabel = stringResource(woman),
+                selected = pendingGender,
+                onSelect = onGender,
+            )
+        }
+
+        Text(
+            text = stringResource(R.string.relationship_reads, subjectName, stringResource(selected.pickerLabel(subjectGender))),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+@Composable
+private fun Choice(selected: Boolean, label: String, onClick: () -> Unit) {
+    FilterChip(
+        selected = selected,
+        onClick = onClick,
+        label = { Text(label) },
+        leadingIcon = if (selected) {
+            { Icon(Icons.Default.Check, null, modifier = Modifier.size(FilterChipDefaults.IconSize)) }
+        } else {
+            null
+        },
+    )
+}
+
+/** "Hamza is: father · mother" - tap again to take it back. */
+@Composable
+private fun GenderChips(
+    label: String,
+    manLabel: String,
+    womanLabel: String,
+    selected: Gender?,
+    onSelect: (Gender) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = modifier,
+    ) {
+        Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Choice(selected = selected == Gender.MAN, label = manLabel, onClick = { onSelect(Gender.MAN) })
+        Choice(selected = selected == Gender.WOMAN, label = womanLabel, onClick = { onSelect(Gender.WOMAN) })
     }
 }
 

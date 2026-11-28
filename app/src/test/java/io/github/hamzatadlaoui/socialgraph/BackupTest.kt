@@ -249,8 +249,8 @@ class BackupTest {
     }
 
     @Test
-    fun `the format version says five, now that people have a gender and events a kind`() {
-        assertEquals(5, Backup.VERSION)
+    fun `the format version says six, now that names have an Arabic script and event photos are filed`() {
+        assertEquals(6, Backup.VERSION)
     }
 
     @Test

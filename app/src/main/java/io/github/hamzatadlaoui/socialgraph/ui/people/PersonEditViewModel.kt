@@ -33,6 +33,8 @@ import kotlinx.coroutines.withContext
 data class PersonForm(
     val displayName: String = "",
     val lastName: String = "",
+    val arabicName: String = "",
+    val arabicLastName: String = "",
     val nickname: String = "",
     val pronouns: String = "",
     val gender: Gender = Gender.UNKNOWN,
@@ -92,6 +94,15 @@ class PersonEditViewModel(
         .map { parents -> parentFamilyNames(parents) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
+    /** The same two, for the family name in Arabic script. */
+    val arabicFamilyNames: StateFlow<List<String>> = repository.people()
+        .map { people -> FamilyNames.ranked(people.filterNot { it.id == personId }.map { it.arabicLastName }) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    val parentArabicFamilyNames: StateFlow<List<ParentFamilyName>> = parentsFlow()
+        .map { parents -> parentFamilyNames(parents) { it.arabicLastName } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
     init {
         if (personId != null) {
             viewModelScope.launch {
@@ -100,6 +111,8 @@ class PersonEditViewModel(
                     form = PersonForm(
                         displayName = person.displayName,
                         lastName = person.lastName,
+                        arabicName = person.arabicName,
+                        arabicLastName = person.arabicLastName,
                         nickname = person.nickname,
                         pronouns = person.pronouns,
                         gender = person.gender,
@@ -186,6 +199,8 @@ class PersonEditViewModel(
             val person = (existing ?: PersonEntity(displayName = "")).copy(
                 displayName = form.displayName.trim(),
                 lastName = form.lastName.trim(),
+                arabicName = form.arabicName.trim(),
+                arabicLastName = form.arabicLastName.trim(),
                 nickname = form.nickname.trim(),
                 pronouns = form.pronouns.trim(),
                 gender = form.gender,
@@ -232,19 +247,23 @@ class PersonEditViewModel(
          * name a family passes down. Otherwise each parent's, named after
          * them, since the app cannot tell which of them the father is.
          */
-        fun parentFamilyNames(parents: List<PersonEntity>): List<ParentFamilyName> {
+        fun parentFamilyNames(
+            parents: List<PersonEntity>,
+            familyName: (PersonEntity) -> String = { it.lastName },
+        ): List<ParentFamilyName> {
             val fathers = parents.filter { it.effectiveGender == Gender.MAN }
             val father = fathers.singleOrNull()
             if (father != null) {
-                return if (father.lastName.isBlank()) {
+                val name = familyName(father).trim()
+                return if (name.isEmpty()) {
                     emptyList()
                 } else {
-                    listOf(ParentFamilyName(father.displayName, father.lastName.trim(), isFather = true))
+                    listOf(ParentFamilyName(father.displayName, name, isFather = true))
                 }
             }
-            return parents.filter { it.lastName.isNotBlank() && it.effectiveGender != Gender.WOMAN }
-                .ifEmpty { parents.filter { it.lastName.isNotBlank() } }
-                .map { ParentFamilyName(it.displayName, it.lastName.trim(), isFather = false) }
+            return parents.filter { familyName(it).isNotBlank() && it.effectiveGender != Gender.WOMAN }
+                .ifEmpty { parents.filter { familyName(it).isNotBlank() } }
+                .map { ParentFamilyName(it.displayName, familyName(it).trim(), isFather = false) }
                 .distinctBy { FamilyNames.fold(it.familyName) }
         }
     }

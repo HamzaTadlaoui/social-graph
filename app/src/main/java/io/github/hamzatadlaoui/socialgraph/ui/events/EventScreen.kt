@@ -4,7 +4,9 @@ import android.graphics.Bitmap
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -63,6 +65,8 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.hamzatadlaoui.socialgraph.R
+import io.github.hamzatadlaoui.socialgraph.ui.name
+import io.github.hamzatadlaoui.socialgraph.data.DocumentStore
 import io.github.hamzatadlaoui.socialgraph.data.EventPhotoEntity
 import io.github.hamzatadlaoui.socialgraph.data.PhotoStore
 import io.github.hamzatadlaoui.socialgraph.model.EventKind
@@ -81,18 +85,21 @@ import kotlinx.coroutines.withContext
 fun EventScreen(
     viewModel: EventViewModel,
     photos: PhotoStore,
+    files: DocumentStore,
     onOpenPerson: (String) -> Unit,
+    onOpenDocument: (String) -> Unit,
     onDeleted: () -> Unit,
     onBack: () -> Unit,
 ) {
     val event by viewModel.event.collectAsStateWithLifecycle()
     val attendees by viewModel.attendees.collectAsStateWithLifecycle()
     val candidates by viewModel.candidates.collectAsStateWithLifecycle()
-    val eventPhotos by viewModel.photosOnEvent.collectAsStateWithLifecycle()
+    val pictures by viewModel.pictures.collectAsStateWithLifecycle()
 
     var confirmDelete by remember { mutableStateOf(false) }
     var pickingAttendee by remember { mutableStateOf(false) }
-    var viewing by remember { mutableStateOf<EventPhotoEntity?>(null) }
+    var viewing by remember { mutableStateOf<EventPicture?>(null) }
+    var unlinking by remember { mutableStateOf<EventPicture?>(null) }
 
     val photoPicker = rememberLauncherForActivityResult(
         ActivityResultContracts.PickMultipleVisualMedia(),
@@ -189,8 +196,8 @@ fun EventScreen(
                         .clickable { onOpenPerson(attendee.person.id) }
                         .padding(vertical = 4.dp),
                 ) {
-                    Avatar(attendee.person.fullName, attendee.person.photo, photos, size = 40.dp)
-                    Text(attendee.person.fullName, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                    Avatar(attendee.person.name(), attendee.person.photo, photos, size = 40.dp)
+                    Text(attendee.person.name(), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
                     IconButton(onClick = { viewModel.removeAttendee(attendee.attendeeId) }) {
                         Icon(Icons.Default.Close, stringResource(R.string.remove_attendee))
                     }
@@ -202,15 +209,29 @@ fun EventScreen(
             }
 
             SectionHeader(stringResource(R.string.section_photos))
+            if (pictures.isNotEmpty()) {
+                Text(
+                    text = stringResource(R.string.event_photos_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
             PhotoGrid(
-                eventPhotos = eventPhotos,
+                pictures = pictures,
                 photos = photos,
+                files = files,
                 onAdd = {
                     photoPicker.launch(
                         PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
                     )
                 },
-                onOpen = { viewing = it },
+                // A filed photo opens where its faces can be tagged; an old
+                // one not yet moved across simply opens.
+                onOpen = { picture ->
+                    val document = picture.document
+                    if (document != null) onOpenDocument(document.id) else viewing = picture
+                },
+                onLongPress = { unlinking = it },
             )
         }
     }
@@ -225,15 +246,36 @@ fun EventScreen(
         )
     }
 
-    viewing?.let { photo ->
+    viewing?.let { picture ->
         PhotoViewer(
-            photo = photo,
+            photo = picture.row,
             photos = photos,
             onRemove = {
-                viewModel.removePhoto(photo)
+                viewModel.removePhoto(picture)
                 viewing = null
             },
             onDismiss = { viewing = null },
+        )
+    }
+
+    unlinking?.let { picture ->
+        AlertDialog(
+            onDismissRequest = { unlinking = null },
+            title = { Text(stringResource(R.string.remove_from_event_title)) },
+            text = {
+                Text(
+                    stringResource(
+                        if (picture.isFiled) R.string.remove_from_event_body else R.string.remove_photo_body,
+                    ),
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    viewModel.removePhoto(picture)
+                    unlinking = null
+                }) { Text(stringResource(R.string.remove_from_event)) }
+            },
+            dismissButton = { TextButton(onClick = { unlinking = null }) { Text(stringResource(R.string.cancel)) } },
         )
     }
 
@@ -299,17 +341,25 @@ private fun KindPicker(selected: EventKind, onSelect: (EventKind) -> Unit) {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun PhotoGrid(
-    eventPhotos: List<EventPhotoEntity>,
+    pictures: List<EventPicture>,
     photos: PhotoStore,
+    files: DocumentStore,
     onAdd: () -> Unit,
-    onOpen: (EventPhotoEntity) -> Unit,
+    onOpen: (EventPicture) -> Unit,
+    onLongPress: (EventPicture) -> Unit,
 ) {
     FlowRow(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        for (photo in eventPhotos) {
-            EventPhotoThumb(photo, photos, onClick = { onOpen(photo) })
+        for (picture in pictures) {
+            EventPhotoThumb(
+                picture = picture,
+                photos = photos,
+                files = files,
+                onClick = { onOpen(picture) },
+                onLongClick = { onLongPress(picture) },
+            )
         }
         Box(
             modifier = Modifier
@@ -324,13 +374,24 @@ private fun PhotoGrid(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun EventPhotoThumb(photo: EventPhotoEntity, photos: PhotoStore, onClick: () -> Unit) {
+private fun EventPhotoThumb(
+    picture: EventPicture,
+    photos: PhotoStore,
+    files: DocumentStore,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit,
+) {
     val pixels = with(LocalDensity.current) { THUMB.roundToPx() }
-    var bitmap by remember(photo.id) { mutableStateOf<Bitmap?>(null) }
+    val key = picture.document?.fileName ?: picture.row.fileName
+    var bitmap by remember(key) { mutableStateOf<Bitmap?>(null) }
 
-    LaunchedEffect(photo.id, pixels) {
-        bitmap = withContext(Dispatchers.IO) { photos.decode(photo.fileName, pixels) }
+    LaunchedEffect(key, pixels) {
+        bitmap = withContext(Dispatchers.IO) {
+            val document = picture.document
+            if (document != null) files.decode(document.fileName, pixels) else photos.decode(picture.row.fileName, pixels)
+        }
     }
 
     Box(
@@ -338,7 +399,7 @@ private fun EventPhotoThumb(photo: EventPhotoEntity, photos: PhotoStore, onClick
             .size(THUMB)
             .clip(MaterialTheme.shapes.small)
             .background(MaterialTheme.colorScheme.surfaceVariant)
-            .clickable(onClick = onClick),
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick),
     ) {
         bitmap?.let { image ->
             Image(
@@ -424,9 +485,9 @@ private fun AttendeePicker(
 ) {
     var term by remember { mutableStateOf("") }
     val shown = remember(term, candidates) {
-        if (term.isBlank()) candidates else candidates.filter { it.person.fullName.contains(term, ignoreCase = true) }
+        if (term.isBlank()) candidates else candidates.filter { it.person.answersTo(term) }
     }
-    val exactMatch = shown.any { it.person.fullName.equals(term.trim(), ignoreCase = true) }
+    val exactMatch = shown.any { it.person.name().equals(term.trim(), ignoreCase = true) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -472,8 +533,8 @@ private fun AttendeePicker(
                                 .padding(vertical = 4.dp),
                         ) {
                             Checkbox(checked = candidate.attending, onCheckedChange = { onToggle(candidate) })
-                            Avatar(candidate.person.fullName, candidate.person.photo, photos, size = 36.dp)
-                            Text(candidate.person.fullName, style = MaterialTheme.typography.bodyLarge)
+                            Avatar(candidate.person.name(), candidate.person.photo, photos, size = 36.dp)
+                            Text(candidate.person.name(), style = MaterialTheme.typography.bodyLarge)
                         }
                     }
                 }

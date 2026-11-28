@@ -63,6 +63,9 @@ import io.github.hamzatadlaoui.socialgraph.ui.rememberPortraits
 import io.github.hamzatadlaoui.socialgraph.ui.drawGrid
 import io.github.hamzatadlaoui.socialgraph.ui.theme.Mono
 import io.github.hamzatadlaoui.socialgraph.R
+import io.github.hamzatadlaoui.socialgraph.ui.LocalArabicNames
+import io.github.hamzatadlaoui.socialgraph.ui.name
+import io.github.hamzatadlaoui.socialgraph.ui.firstName
 import io.github.hamzatadlaoui.socialgraph.graph.Point
 import kotlin.math.hypot
 
@@ -84,6 +87,7 @@ fun GraphScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val isRecentred by viewModel.isRecentred.collectAsStateWithLifecycle()
     val measurer = rememberTextMeasurer()
+    val arabicNames = LocalArabicNames.current
 
     var scale by remember { mutableStateOf(1f) }
     var pan by remember { mutableStateOf(Offset.Zero) }
@@ -110,7 +114,7 @@ fun GraphScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(state.root?.fullName ?: stringResource(R.string.tab_graph)) },
+                title = { Text(state.root?.name() ?: stringResource(R.string.tab_graph)) },
                 actions = {
                     // Only worth offering once there is somewhere to go back to -
                     // on the default view, centred on yourself, there is nothing
@@ -255,7 +259,7 @@ fun GraphScreen(
                             // and the dossier show them.
                             drawRect(plateColour, frame.topLeft, frame.size)
                             val mark = measurer.measure(
-                                text = initials(node.person.displayName),
+                                text = initials(node.person.shownFirstName(arabicNames)),
                                 style = TextStyle(
                                     fontFamily = Mono,
                                     fontSize = 13.sp * scale.coerceIn(0.8f, 1.6f),
@@ -286,7 +290,7 @@ fun GraphScreen(
 
                         val plate = drawPersonName(
                             measurer = measurer,
-                            name = node.person.displayName,
+                            name = node.person.shownFirstName(arabicNames),
                             at = at,
                             below = half + 6f * scale,
                             background = plateColour,
@@ -314,7 +318,7 @@ fun GraphScreen(
                             .padding(16.dp),
                     ) {
                         Column(modifier = Modifier.padding(16.dp)) {
-                            Text(person.fullName, style = MaterialTheme.typography.titleMedium)
+                            Text(person.name(), style = MaterialTheme.typography.titleMedium)
                             Row {
                                 TextButton(onClick = { onOpenPerson(person.id) }) {
                                     Text(stringResource(R.string.open_profile))

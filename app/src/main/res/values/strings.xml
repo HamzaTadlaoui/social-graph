@@ -49,11 +49,6 @@
     <string name="relationship_subject">%1$s…</string>
     <string name="relationship_kind">Relationship</string>
     <string name="relationship_label">What to call it</string>
-    <string name="group_family">Family</string>
-    <string name="group_partner">Partner</string>
-    <string name="group_social">Social</string>
-    <string name="group_work">Work</string>
-    <string name="group_other">Other</string>
     <string name="which_person">Search or type a new name</string>
     <string name="create_and_link">Create “%1$s” and link them</string>
     <string name="follow_up_title">Also worth recording?</string>
@@ -241,7 +236,7 @@
     <string name="add_photo">Add photos</string>
     <string name="remove_photo">Remove photo</string>
     <string name="delete_event">Delete event</string>
-    <string name="delete_event_body">Its attendees and photos go with it. This cannot be undone.</string>
+    <string name="delete_event_body">Who was there goes with it; its photos stay in Files. This cannot be undone.</string>
     <string name="no_events_yet">Nothing planned yet.\n\nAdd an event with the button below.</string>
     <string name="no_events_for_person">Not part of any events yet.</string>
     <string name="untitled_event">Untitled event</string>
@@ -393,4 +388,96 @@
     <string name="language_en" translatable="false">English</string>
     <string name="language_fr" translatable="false">Français</string>
     <string name="language_ar" translatable="false">العربية</string>
+
+    <!-- The seven kinds of tie, worded for the person whose page it is. -->
+    <string name="cat_parent">Parent</string>
+    <string name="cat_parent_m">Father</string>
+    <string name="cat_parent_f">Mother</string>
+    <string name="cat_child">Child</string>
+    <string name="cat_child_m">Son</string>
+    <string name="cat_child_f">Daughter</string>
+    <string name="cat_sibling">Sibling</string>
+    <string name="cat_sibling_m">Brother</string>
+    <string name="cat_sibling_f">Sister</string>
+    <string name="cat_partner">Partner</string>
+    <string name="cat_partner_m">@string/cat_partner</string>
+    <string name="cat_partner_f">@string/cat_partner</string>
+    <string name="cat_friend">Friend</string>
+    <string name="cat_friend_m">@string/cat_friend</string>
+    <string name="cat_friend_f">@string/cat_friend</string>
+    <string name="cat_work">Work</string>
+    <string name="cat_other">Other</string>
+    <!-- The second choice under one of them. -->
+    <string name="kind_married">Married</string>
+    <string name="kind_married_m">@string/kind_married</string>
+    <string name="kind_married_f">@string/kind_married</string>
+    <string name="kind_together">Together</string>
+    <string name="kind_engaged">Engaged</string>
+    <string name="kind_engaged_m">@string/kind_engaged</string>
+    <string name="kind_engaged_f">@string/kind_engaged</string>
+    <string name="kind_ended">Ended</string>
+    <string name="kind_widowed">Widowed</string>
+    <string name="kind_widowed_m">Widower</string>
+    <string name="kind_widowed_f">Widow</string>
+    <string name="kind_friend">Friend</string>
+    <string name="kind_friend_m">@string/kind_friend</string>
+    <string name="kind_friend_f">@string/kind_friend</string>
+    <string name="kind_neighbour">Neighbour</string>
+    <string name="kind_neighbour_m">@string/kind_neighbour</string>
+    <string name="kind_neighbour_f">@string/kind_neighbour</string>
+    <string name="kind_acquaintance">Acquaintance</string>
+    <string name="kind_colleague">Colleague</string>
+    <string name="kind_colleague_m">@string/kind_colleague</string>
+    <string name="kind_colleague_f">@string/kind_colleague</string>
+    <string name="kind_employs">Employs them</string>
+    <string name="kind_employs_m">@string/kind_employs</string>
+    <string name="kind_employs_f">@string/kind_employs</string>
+    <string name="kind_works_for">Works for them</string>
+    <string name="kind_works_for_m">@string/kind_works_for</string>
+    <string name="kind_works_for_f">@string/kind_works_for</string>
+    <string name="kind_twin">Twins</string>
+    <!-- "Hamza is: father · mother". -->
+    <string name="gender_of">%1$s is</string>
+    <!-- The whole sentence the choices add up to: "Hamza is the father of …". -->
+    <string name="relationship_reads">%1$s %2$s…</string>
+
+    <!-- Setting everyone's gender in one place. -->
+    <string name="genders_title">Men and women</string>
+    <string name="genders_hint">Saying who is a man and who is a woman lets the app say father or aunt rather than parent or relative, and read ibn and bint in Arabic. Tap again to take it back.</string>
+    <string name="genders_everyone">Show everyone</string>
+    <string name="genders_all_set">Everyone has been set.</string>
+    <plurals name="genders_unset">
+        <item quantity="one">%1$s person not set yet</item>
+        <item quantity="other">%1$s people not set yet</item>
+    </plurals>
+
+    <!-- Names in Arabic script. -->
+    <string name="field_arabic_name">Name in Arabic script</string>
+    <string name="field_arabic_last_name">Family name in Arabic script</string>
+
+    <!-- Event photos, filed. -->
+    <string name="event_photos_hint">Tap a photo to tag who is in it - they are marked present too. Hold one to take it off the event.</string>
+    <string name="in_events">Photo of</string>
+    <string name="remove_from_event">Remove from the event</string>
+    <string name="remove_from_event_title">Take this photo off the event?</string>
+    <string name="remove_from_event_body">It stays in Files, with everyone tagged in it.</string>
+
+    <!-- Birthdays coming up, at the top of the people list. -->
+    <string name="birthdays_title">Coming up</string>
+    <string name="birthday_today">Today</string>
+    <string name="birthday_tomorrow">Tomorrow</string>
+    <string name="birthday_turns">turns %1$s</string>
+    <plurals name="birthday_in_days">
+        <item quantity="one">In %1$s day</item>
+        <item quantity="other">In %1$s days</item>
+    </plurals>
+
+    <!-- The timeline. -->
+    <string name="timeline">Timeline</string>
+    <string name="timeline_of">%1$s, in order</string>
+    <string name="timeline_empty">Nothing dated yet. Births, deaths, events and the start of a marriage all land here once they have a date.</string>
+    <string name="timeline_born">%1$s born</string>
+    <string name="timeline_died">%1$s died</string>
+    <string name="timeline_tie_began">%1$s and %2$s: %3$s</string>
+    <string name="timeline_tie_ended">%1$s and %2$s: ended</string>
 </resources>

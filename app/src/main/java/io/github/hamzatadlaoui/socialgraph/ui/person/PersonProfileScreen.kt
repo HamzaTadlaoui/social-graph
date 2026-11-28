@@ -42,6 +42,7 @@ import androidx.compose.material.icons.filled.PermMedia
 import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material.icons.filled.HideImage
 import androidx.compose.material.icons.filled.PhotoCamera
+import androidx.compose.material.icons.filled.Timeline
 import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -89,6 +90,9 @@ import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.graphics.Color
 import io.github.hamzatadlaoui.socialgraph.R
+import io.github.hamzatadlaoui.socialgraph.ui.familyName
+import io.github.hamzatadlaoui.socialgraph.ui.name
+import io.github.hamzatadlaoui.socialgraph.ui.firstName
 import io.github.hamzatadlaoui.socialgraph.data.DocumentEntity
 import io.github.hamzatadlaoui.socialgraph.data.DocumentStore
 import io.github.hamzatadlaoui.socialgraph.data.EventEntity
@@ -131,6 +135,7 @@ fun PersonProfileScreen(
     files: DocumentStore,
     onOpenDocument: (String) -> Unit,
     onEdit: () -> Unit,
+    onOpenTimeline: () -> Unit,
     onAddRelationship: () -> Unit,
     onOpenPerson: (String) -> Unit,
     onOpenEvent: (String) -> Unit,
@@ -162,13 +167,16 @@ fun PersonProfileScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(person?.fullName.orEmpty()) },
+                title = { Text(person?.name().orEmpty()) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back))
                     }
                 },
                 actions = {
+                    IconButton(onClick = onOpenTimeline) {
+                        Icon(Icons.Default.Timeline, stringResource(R.string.timeline))
+                    }
                     IconButton(onClick = onEdit) {
                         Icon(Icons.Default.Edit, stringResource(R.string.edit_person))
                     }
@@ -264,11 +272,11 @@ fun PersonProfileScreen(
         // outright rather than recording on the first tap.
         confirmTarget?.let { target ->
             val question = when (target.kinship) {
-                Kinship.PARTNERS_CHILD -> stringResource(R.string.confirm_partners_child, target.other.displayName)
+                Kinship.PARTNERS_CHILD -> stringResource(R.string.confirm_partners_child, target.other.firstName())
                 Kinship.PARENTS_PARTNER, Kinship.SIBLINGS_PARENT ->
-                    stringResource(R.string.confirm_parents_partner, target.other.displayName)
+                    stringResource(R.string.confirm_parents_partner, target.other.firstName())
                 Kinship.SIBLING, Kinship.HALF_SIBLING ->
-                    stringResource(R.string.confirm_sibling, target.other.displayName)
+                    stringResource(R.string.confirm_sibling, target.other.firstName())
                 else -> ""
             }
             val label = stringResource(target.label)
@@ -444,7 +452,7 @@ private fun Header(
     ) {
         Box {
             Box(modifier = Modifier.clickable { choosing = true }) {
-                Avatar(person.fullName, person.photo, photos, size = 88.dp)
+                Avatar(person.name(), person.photo, photos, size = 88.dp)
             }
             Surface(
                 color = MaterialTheme.colorScheme.primary,
@@ -492,13 +500,13 @@ private fun Header(
             }
         }
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(person.fullName, style = MaterialTheme.typography.headlineSmall)
+            Text(person.name(), style = MaterialTheme.typography.headlineSmall)
             val nasab = if (booleanResource(R.bool.show_nasab)) {
                 formatNasab(
-                    name = person.displayName,
+                    name = person.firstName(),
                     isDaughter = person.effectiveGender == Gender.WOMAN,
-                    ancestors = lineage.map { it.displayName },
-                    familyName = person.lastName,
+                    ancestors = lineage.map { it.firstName() },
+                    familyName = person.familyName(),
                     ibn = stringResource(R.string.nasab_ibn),
                     bint = stringResource(R.string.nasab_bint),
                 )
@@ -531,7 +539,9 @@ private fun PersonalInfoTab(person: PersonEntity, months: List<String>) {
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 16.dp, vertical = 8.dp),
     ) {
-        InfoRow(stringResource(R.string.field_name), person.fullName)
+        InfoRow(stringResource(R.string.field_name), person.name())
+        val arabic = listOf(person.arabicName, person.arabicLastName).filter { it.isNotBlank() }.joinToString(" ")
+        if (arabic.isNotEmpty()) InfoRow(stringResource(R.string.field_arabic_name), arabic)
         InfoRow(stringResource(R.string.field_nickname), person.nickname.ifBlank { notSet }, muted = person.nickname.isBlank())
         InfoRow(stringResource(R.string.field_pronouns), person.pronouns.ifBlank { notSet }, muted = person.pronouns.isBlank())
         InfoRow(stringResource(R.string.field_born), person.birth.display(), muted = !person.birth.isKnown)
@@ -614,9 +624,9 @@ private fun RelationshipsTab(
                         .clickable { onOpenPerson(tie.other.id) }
                         .padding(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
                 ) {
-                    Avatar(tie.other.displayName, tie.other.photo, photos, size = 40.dp)
+                    Avatar(tie.other.firstName(), tie.other.photo, photos, size = 40.dp)
                     Column(modifier = Modifier.weight(1f)) {
-                        Text(tie.other.fullName, style = MaterialTheme.typography.bodyLarge)
+                        Text(tie.other.name(), style = MaterialTheme.typography.bodyLarge)
                         Text(
                             text = listOfNotNull(
                                 kinshipLabel,
@@ -762,9 +772,9 @@ private fun TieRow(
             .clickable(onClick = onOpen)
             .padding(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
     ) {
-        Avatar(tie.other.fullName, tie.other.photo, photos, size = 40.dp)
+        Avatar(tie.other.name(), tie.other.photo, photos, size = 40.dp)
         Column(modifier = Modifier.weight(1f)) {
-            Text(tie.other.fullName, style = MaterialTheme.typography.bodyLarge)
+            Text(tie.other.name(), style = MaterialTheme.typography.bodyLarge)
             val label = tie.relationship.customLabel
             if (tie.relationship.type == RelationshipType.CUSTOM && label.isNotBlank()) {
                 Text(

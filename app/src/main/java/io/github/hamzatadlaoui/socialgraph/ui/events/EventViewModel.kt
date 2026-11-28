@@ -6,6 +6,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import io.github.hamzatadlaoui.socialgraph.data.DocumentEntity
+import io.github.hamzatadlaoui.socialgraph.data.DocumentStore
 import io.github.hamzatadlaoui.socialgraph.data.EventAttendeeEntity
 import io.github.hamzatadlaoui.socialgraph.data.EventEntity
 import io.github.hamzatadlaoui.socialgraph.data.EventPhotoEntity
@@ -31,6 +33,14 @@ import kotlinx.coroutines.withContext
 /** One attendee row, with the person it points at already looked up. */
 data class Attendee(val attendeeId: String, val person: PersonEntity)
 
+/**
+ * One photo on an event: a document on the Files shelf, or - until
+ * EventPhotoFiling has moved it across - an old-style photo file of its own.
+ */
+data class EventPicture(val row: EventPhotoEntity, val document: DocumentEntity?) {
+    val isFiled: Boolean get() = document != null
+}
+
 /** Someone who could be marked present, and whether they already are. */
 data class Candidate(val person: PersonEntity, val attendeeId: String?) {
     val attending: Boolean get() = attendeeId != null
@@ -43,6 +53,8 @@ class EventViewModel(
     // real Context is needed to construct either and a plain JVM test has
     // no way to provide one.
     private val photos: PhotoStore? = null,
+    /** Where event photos are filed; null only in tests, like [photos]. */
+    private val files: DocumentStore? = null,
     /**
      * Where a blank draft is tidied away once its screen is gone for good.
      * The view model's own scope is already cancelled by then, so this one
@@ -103,8 +115,13 @@ class EventViewModel(
             people.map { Candidate(it, rowOf[it.id]) }.sortedBy { it.person.fullName.lowercase() }
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    val photosOnEvent: StateFlow<List<EventPhotoEntity>> = repository.photosOn(eventId)
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+    /** The event's photos, each with the document it is filed as. */
+    val pictures: StateFlow<List<EventPicture>> =
+        combine(repository.photosOn(eventId), repository.documents()) { rows, documents ->
+            val byId = documents.associateBy { it.id }
+            rows.map { EventPicture(it, byId[it.documentId]) }
+                .filter { it.isFiled || it.row.fileName.isNotEmpty() }
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     /** What the date field currently reads as, for the line under it. */
     val parsedDate: FuzzyDate get() = FuzzyDate.parse(dateText)
@@ -191,35 +208,60 @@ class EventViewModel(
     }
 
     /**
-     * Copies each picked photo in off the main thread - upright and brought
-     * down to size by [PhotoStore.save], so a dozen camera originals do not
-     * cost a hundred megabytes.
+     * Files each picked photo on the Files shelf - kept as it came, the way
+     * every document is - and puts it on this event. Being a document is what
+     * lets the people in it be tagged, face by face; it is titled and dated
+     * after the event, so the shelf still says what it is a photo of.
      */
     fun addPhotos(uris: List<Uri>) {
-        val store = photos ?: return
+        val store = files ?: return
         viewModelScope.launch {
             for (uri in uris) {
-                val name = withContext(Dispatchers.IO) { store.save(uri) } ?: continue
-                repository.addEventPhoto(EventPhotoEntity(eventId = eventId, fileName = name))
+                val picked = withContext(Dispatchers.IO) { store.save(uri) } ?: continue
+                val document = repository.saveDocument(
+                    DocumentEntity(
+                        fileName = picked.fileName,
+                        originalName = picked.originalName,
+                        mimeType = picked.mimeType,
+                        title = title.trim(),
+                        dated = FuzzyDate.parse(dateText),
+                        sizeBytes = picked.size,
+                    ),
+                )
+                repository.addEventPhoto(EventPhotoEntity(eventId = eventId, documentId = document.id))
             }
         }
     }
 
-    fun removePhoto(photo: EventPhotoEntity) {
+    /**
+     * Takes a photo off this event. A filed one stays on the Files shelf, with
+     * its tags - it is still a photo of those people; an old-style one has
+     * nowhere else to be, so it goes.
+     */
+    fun removePhoto(picture: EventPicture) {
         viewModelScope.launch {
-            repository.removeEventPhoto(photo.id)
-            withContext(Dispatchers.IO) { photos?.delete(photo.fileName) }
+            val document = picture.document
+            if (document != null) {
+                repository.unlinkEventDocument(eventId, document.id)
+            } else {
+                repository.removeEventPhoto(picture.row.id)
+                withContext(Dispatchers.IO) { photos?.delete(picture.row.fileName) }
+            }
         }
     }
 
-    /** Takes its photo files with it - the database rows go on their own, through the foreign key. */
+    /**
+     * The event goes, and its attendees with it; its photos stay on the Files
+     * shelf, since a photo of people is still worth having after the event
+     * that filed it is gone. Old-style photo files have nowhere else to be.
+     */
     fun delete(onDone: () -> Unit) {
         viewModelScope.launch {
             val current = event.value ?: repository.findEvent(eventId) ?: return@launch
-            val files = repository.photosOn(eventId).first()
+            val legacy = repository.photosOn(eventId).first().map { it.fileName }.filter { it.isNotEmpty() }
             deleted = true
             repository.deleteEvent(current)
-            withContext(Dispatchers.IO) { files.forEach { photos?.delete(it.fileName) } }
+            withContext(Dispatchers.IO) { legacy.forEach { photos?.delete(it) } }
             onDone()
         }
     }

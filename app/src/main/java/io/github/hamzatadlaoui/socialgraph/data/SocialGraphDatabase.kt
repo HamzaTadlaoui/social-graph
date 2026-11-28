@@ -19,7 +19,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         EventAttendeeEntity::class,
         EventPhotoEntity::class,
     ],
-    version = 6,
+    version = 7,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)
@@ -200,6 +200,20 @@ abstract class SocialGraphDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * Version 7: a person's names in Arabic script, and event photos
+         * becoming documents on the Files shelf - an event photo now points
+         * at a document rather than a file of its own. Existing photo rows
+         * keep their file until EventPhotoFiling moves them across.
+         */
+        val MIGRATION_6_7 = object : Migration(6, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `people` ADD COLUMN `arabicName` TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE `people` ADD COLUMN `arabicLastName` TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE `event_photos` ADD COLUMN `documentId` TEXT NOT NULL DEFAULT ''")
+            }
+        }
+
         fun get(context: Context): SocialGraphDatabase = instance ?: synchronized(this) {
             instance ?: Room.databaseBuilder(
                 context.applicationContext,
@@ -208,7 +222,7 @@ abstract class SocialGraphDatabase : RoomDatabase() {
             )
                 // Foreign keys are on by default in Room, which is what makes
                 // deleting a person take their ties - and their tags - with them.
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
                 .build()
                 .also { instance = it }
         }

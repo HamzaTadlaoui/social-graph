@@ -18,6 +18,13 @@ data class PersonEntity(
     @PrimaryKey val id: String = newId(),
     val displayName: String,
     val lastName: String = "",
+    /**
+     * The same names in Arabic script - "حمزة", "التادلي" - for a page read in
+     * Arabic. Optional: without them an Arabic page shows the names as they
+     * were typed. See [shownName].
+     */
+    val arabicName: String = "",
+    val arabicLastName: String = "",
     val nickname: String = "",
     /** File name inside the app's own photo folder, not a content URI. */
     val photo: String = "",
@@ -37,6 +44,38 @@ data class PersonEntity(
 ) {
     /** Name and nickname the way the list and the graph label a node. */
     val fullName: String get() = listOf(displayName, lastName).filter { it.isNotBlank() }.joinToString(" ")
+
+    /** The first name to show: in Arabic script when [arabic] and there is one. */
+    fun shownFirstName(arabic: Boolean): String =
+        if (arabic && arabicName.isNotBlank()) arabicName.trim() else displayName
+
+    /** The family name to show, by the same rule as [shownFirstName], each part on its own. */
+    fun shownLastName(arabic: Boolean): String =
+        if (arabic && arabicLastName.isNotBlank()) arabicLastName.trim() else lastName
+
+    /**
+     * The whole name to show. Each part falls back separately, so someone
+     * given an Arabic first name but no Arabic family name still has their
+     * family name, in the script it was typed in.
+     */
+    fun shownName(arabic: Boolean): String =
+        listOf(shownFirstName(arabic), shownLastName(arabic)).filter { it.isNotBlank() }.joinToString(" ")
+
+    /**
+     * A copy carrying the shown names in [displayName] and [lastName], for
+     * drawing code that reads those fields and cannot call a composable to
+     * ask. For drawing only: never to be saved, or an Arabic page would
+     * write its names over the Latin ones.
+     */
+    fun forDisplay(arabic: Boolean): PersonEntity =
+        if (!arabic) this else copy(displayName = shownFirstName(true), lastName = shownLastName(true))
+
+    /** Whether a search for [term] should find them, in either script. */
+    fun answersTo(term: String): Boolean {
+        val wanted = term.trim()
+        if (wanted.isEmpty()) return true
+        return listOf(fullName, shownName(arabic = true), nickname).any { it.contains(wanted, ignoreCase = true) }
+    }
 
     /**
      * The gender the user set, or failing that whatever the pronouns field

@@ -65,6 +65,9 @@ import io.github.hamzatadlaoui.socialgraph.ui.initials
 import io.github.hamzatadlaoui.socialgraph.ui.rememberPortraits
 import io.github.hamzatadlaoui.socialgraph.ui.theme.Mono
 import io.github.hamzatadlaoui.socialgraph.R
+import io.github.hamzatadlaoui.socialgraph.ui.LocalArabicNames
+import io.github.hamzatadlaoui.socialgraph.ui.name
+import io.github.hamzatadlaoui.socialgraph.ui.firstName
 
 /**
  * How big a tree is, in pixels on this particular screen. Kept in one place and
@@ -118,6 +121,7 @@ fun FamilyScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val measurer = rememberTextMeasurer()
+    val arabicNames = LocalArabicNames.current
 
     var scale by remember { mutableStateOf(1f) }
     var pan by remember { mutableStateOf(Offset.Zero) }
@@ -150,7 +154,7 @@ fun FamilyScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(state.root?.fullName ?: stringResource(R.string.tab_family)) },
+                title = { Text(state.root?.name() ?: stringResource(R.string.tab_family)) },
             )
         },
     ) { padding ->
@@ -296,7 +300,7 @@ fun FamilyScreen(
                         if (showPhotos) {
                             drawPhotoNode(
                                 measurer = measurer,
-                                person = node.person,
+                                person = node.person.forDisplay(arabicNames),
                                 box = box,
                                 portrait = portraits[node.person.photo],
                                 isRoot = isRoot,
@@ -321,7 +325,7 @@ fun FamilyScreen(
                             )
                             drawNameOnlyPlate(
                                 measurer = measurer,
-                                person = node.person,
+                                person = node.person.forDisplay(arabicNames),
                                 box = box,
                                 nameColour = labelColour,
                                 yearColour = dimColour,
@@ -344,7 +348,7 @@ fun FamilyScreen(
                             .padding(16.dp),
                     ) {
                         Column(modifier = Modifier.padding(16.dp)) {
-                            Text(person.fullName, style = MaterialTheme.typography.titleMedium)
+                            Text(person.name(), style = MaterialTheme.typography.titleMedium)
                             Row {
                                 TextButton(onClick = { onOpenPerson(person.id) }) {
                                     Text(stringResource(R.string.open_profile))
