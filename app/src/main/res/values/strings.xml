@@ -135,14 +135,14 @@
     <string name="filter_family">Family only</string>
     <string name="filter_social">Friends and neighbours</string>
     <string name="filter_work">Work</string>
-    <string name="hops">HOPS %1$d</string>
+    <string name="hops">HOPS %1$s</string>
     <string name="fewer_hops">Fewer hops</string>
     <string name="more_hops">More hops</string>
     <string name="open_profile">Open</string>
     <string name="centre_here">Centre here</string>
     <string name="uncentre">Back to your own view</string>
     <string name="graph_needs_people">Add a few people and the ties between them, and they will show up here.</string>
-    <string name="generations">GEN %1$d</string>
+    <string name="generations">GEN %1$s</string>
     <string name="fewer_generations">Fewer generations</string>
     <string name="more_generations">More generations</string>
     <string name="show_photos">Photos</string>
@@ -386,4 +386,11 @@
     <string name="event_kind_religious">Religious occasion</string>
     <string name="event_kind_first_meeting">First meeting</string>
     <string name="event_kind_funeral">Funeral</string>
+
+    <!-- The language the app speaks. Each language is named in itself. -->
+    <string name="language">Language</string>
+    <string name="language_system">The phone\'s language</string>
+    <string name="language_en" translatable="false">English</string>
+    <string name="language_fr" translatable="false">Français</string>
+    <string name="language_ar" translatable="false">العربية</string>
 </resources>

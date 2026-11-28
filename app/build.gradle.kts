@@ -26,6 +26,15 @@ android {
         compose = true
     }
 
+    // The language can be picked inside the app, so every translation has to
+    // be in the install - an app bundle split by language would only carry
+    // the phone's own.
+    bundle {
+        language {
+            enableSplit = false
+        }
+    }
+
     buildTypes {
         release {
             optimization {

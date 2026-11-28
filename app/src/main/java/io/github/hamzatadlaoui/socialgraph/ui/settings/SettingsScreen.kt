@@ -27,6 +27,16 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.activity.compose.LocalActivity
+import androidx.compose.foundation.layout.Row
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import io.github.hamzatadlaoui.socialgraph.AppLanguage
 import io.github.hamzatadlaoui.socialgraph.R
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -58,6 +68,10 @@ fun SettingsScreen(viewModel: SettingsViewModel, onBack: () -> Unit) {
         }
     }
 
+    val activity = LocalActivity.current
+    var choosingLanguage by remember { mutableStateOf(false) }
+    val language = remember(choosingLanguage) { AppLanguage.current(context) }
+
     Scaffold(
         topBar = {
             TopAppBar(
@@ -72,6 +86,12 @@ fun SettingsScreen(viewModel: SettingsViewModel, onBack: () -> Unit) {
         snackbarHost = { SnackbarHost(snackbars) },
     ) { padding ->
         Column(modifier = Modifier.padding(padding).fillMaxSize()) {
+            Item(
+                title = stringResource(R.string.language),
+                subtitle = languageName(language),
+                onClick = { choosingLanguage = true },
+            )
+            HorizontalDivider()
             Item(
                 title = stringResource(R.string.export_backup),
                 subtitle = stringResource(R.string.export_backup_hint),
@@ -92,6 +112,44 @@ fun SettingsScreen(viewModel: SettingsViewModel, onBack: () -> Unit) {
             )
         }
     }
+
+    if (choosingLanguage) {
+        AlertDialog(
+            onDismissRequest = { choosingLanguage = false },
+            title = { Text(stringResource(R.string.language)) },
+            text = {
+                Column {
+                    for (choice in AppLanguage.choices) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    choosingLanguage = false
+                                    if (choice != language && activity != null) AppLanguage.set(activity, choice)
+                                }
+                                .padding(vertical = 4.dp),
+                        ) {
+                            RadioButton(selected = choice == language, onClick = null)
+                            Text(languageName(choice), modifier = Modifier.padding(start = 12.dp))
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { choosingLanguage = false }) { Text(stringResource(R.string.cancel)) }
+            },
+        )
+    }
+}
+
+/** Each language named in itself, so whoever cannot read the current one can still find theirs. */
+@Composable
+private fun languageName(tag: String): String = when (tag) {
+    "en" -> stringResource(R.string.language_en)
+    "fr" -> stringResource(R.string.language_fr)
+    "ar" -> stringResource(R.string.language_ar)
+    else -> stringResource(R.string.language_system)
 }
 
 @Composable
