@@ -155,7 +155,27 @@ object Backup {
      * Reads a zip back, putting the photos where they belong and handing back
      * what the caller should write to the database.
      */
-    fun read(input: InputStream, photos: PhotoStore, files: DocumentStore? = null): Restored {
+    fun read(input: InputStream, photos: PhotoStore, files: DocumentStore? = null): Restored =
+        read(
+            input,
+            putPhoto = { name, bytes -> photos.write(name, bytes) },
+            putDocument = if (files == null) null else { name, bytes -> files.write(name, bytes) },
+        )
+
+    /**
+     * The same, with where each file goes left to the caller - which is what
+     * lets a test restore into a temporary folder.
+     *
+     * Each photo and document is handed over as the zip's own stream for
+     * that entry, never read into memory first: a backup holding a video
+     * has to restore on a phone with less memory free than the video is big.
+     * Only `backup.json` is read whole, and that is text.
+     */
+    fun read(
+        input: InputStream,
+        putPhoto: (name: String, bytes: InputStream) -> Unit,
+        putDocument: ((name: String, bytes: InputStream) -> Unit)?,
+    ): Restored {
         var json: JSONObject? = null
 
         ZipInputStream(input.buffered()).use { zip ->
@@ -168,12 +188,12 @@ object Backup {
 
                     entry.name.startsWith(PHOTOS_ENTRY) && !entry.isDirectory -> {
                         val name = entry.name.removePrefix(PHOTOS_ENTRY)
-                        if (safe(name)) photos.write(name, zip.readBytes())
+                        if (safe(name)) putPhoto(name, zip)
                     }
 
                     entry.name.startsWith(DOCUMENTS_ENTRY) && !entry.isDirectory -> {
                         val name = entry.name.removePrefix(DOCUMENTS_ENTRY)
-                        if (safe(name) && files != null) files.write(name, zip.readBytes())
+                        if (safe(name)) putDocument?.invoke(name, zip)
                     }
                 }
                 zip.closeEntry()

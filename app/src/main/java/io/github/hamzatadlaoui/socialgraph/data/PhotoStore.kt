@@ -6,6 +6,7 @@ import android.net.Uri
 import android.util.Log
 import io.github.hamzatadlaoui.socialgraph.model.CropBox
 import java.io.File
+import java.io.InputStream
 import java.util.UUID
 
 /**
@@ -49,11 +50,11 @@ class PhotoStore(context: Context) {
         }
     }
 
-    /** Puts a photo back where it was, when a backup is restored. */
-    fun write(name: String, bytes: ByteArray) {
-        root.mkdirs()
-        runCatching { File(root, name).writeBytes(bytes) }
-    }
+    /**
+     * Puts a photo back where it was, when a backup is restored. Streamed,
+     * so it does not have to fit in memory; see [streamToFile].
+     */
+    fun write(name: String, input: InputStream): Boolean = streamToFile(input, File(root, name))
 
     fun delete(name: String) {
         if (name.isEmpty()) return

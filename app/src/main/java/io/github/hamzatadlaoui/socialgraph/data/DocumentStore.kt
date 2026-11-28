@@ -6,6 +6,7 @@ import android.net.Uri
 import android.provider.OpenableColumns
 import android.util.Log
 import java.io.File
+import java.io.InputStream
 import java.util.UUID
 
 /** What the system could tell us about a file when it was picked. */
@@ -55,11 +56,12 @@ class DocumentStore(context: Context) {
         }.getOrNull()
     }
 
-    /** Puts a document back where it was, when a backup is restored. */
-    fun write(name: String, bytes: ByteArray) {
-        root.mkdirs()
-        runCatching { File(root, name).writeBytes(bytes) }
-    }
+    /**
+     * Puts a document back where it was, when a backup is restored. Streamed:
+     * a document can be a video, and a restore that runs the phone out of
+     * memory is a backup that does not work. See [streamToFile].
+     */
+    fun write(name: String, input: InputStream): Boolean = streamToFile(input, File(root, name))
 
     fun delete(name: String) {
         if (name.isEmpty()) return
