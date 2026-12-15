@@ -11,6 +11,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -43,6 +44,7 @@ fun PeopleListScreen(
     onOpenPerson: (String) -> Unit,
     onAddPerson: () -> Unit,
     onOpenSettings: () -> Unit,
+    onOpenDiscover: () -> Unit,
 ) {
     val query by viewModel.query.collectAsStateWithLifecycle()
     val people by viewModel.people.collectAsStateWithLifecycle()
@@ -52,6 +54,9 @@ fun PeopleListScreen(
             TopAppBar(
                 title = { Text(stringResource(R.string.tab_people)) },
                 actions = {
+                    IconButton(onClick = onOpenDiscover) {
+                        Icon(Icons.Default.Explore, stringResource(R.string.discover))
+                    }
                     IconButton(onClick = onOpenSettings) {
                         Icon(Icons.Default.Settings, stringResource(R.string.settings))
                     }

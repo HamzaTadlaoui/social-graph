@@ -76,6 +76,27 @@ parents, both of them when both are known. The tree then frames itself to the
 screen, because a family is drawn to be seen whole rather than dropped in at
 full size with the grandparents off the right-hand edge.
 
+## Discover
+
+The compass icon on the People tab opens four tools that look across everyone
+rather than at one person:
+
+- **Connect** - pick two people and see the chain of ties between them, and the
+  conventional name ("cousin", "grandparent") when the app can work one out.
+- **Upcoming** - birthdays, anniversaries of couples still together, and the
+  anniversary of a death, for the next three months. Only dates with a month and
+  a day can recur; an "about" year gives no age. A 29 February is kept on the
+  28th in years that lack it. (`model/Occasions.kt`)
+- **Insights** - counts, the most connected people, separate groups, and anyone
+  not yet tied to anyone. (`graph/NetworkInsights.kt`)
+- **Duplicates** - pairs that look like one person entered twice, by name
+  (ignoring case and accents), swapped names, a nickname, or one typo, with a
+  shared birth date as a tie-breaker. Differing birth years rule a pair out, as do
+  people already tied to each other. Merging moves ties, facts, file tags and
+  events onto the kept person, fills their blanks, joins the notes, and only then
+  deletes the other. "Not the same person" lasts for the session only.
+  (`graph/Duplicates.kt`, `data/PersonMerge.kt`)
+
 ## Files, and who is in them
 
 A fourth tab holds documents: photographs, scanned letters, certificates,

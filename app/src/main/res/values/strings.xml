@@ -240,4 +240,56 @@
     <string name="no_events_yet">Nothing planned yet.\n\nAdd an event with the button below.</string>
     <string name="no_events_for_person">Not part of any events yet.</string>
     <string name="untitled_event">Untitled event</string>
+
+    <!-- Discover: tools that look across everyone. -->
+    <string name="discover">Discover</string>
+    <string name="discover_connect">Connect</string>
+    <string name="discover_upcoming">Upcoming</string>
+    <string name="discover_insights">Insights</string>
+    <string name="discover_duplicates">Duplicates</string>
+    <string name="connect_pick_first">Choose a person</string>
+    <string name="connect_pick_second">Choose another person</string>
+    <string name="connect_choose">Choose a person</string>
+    <string name="connect_swap">Swap the two</string>
+    <string name="connect_hint">Pick two people to see how they are connected.</string>
+    <string name="connect_none">No chain of ties joins these two yet.</string>
+    <string name="connect_is_their">%1$s is their %2$s</string>
+    <plurals name="connect_hops">
+        <item quantity="one">%1$d step apart</item>
+        <item quantity="other">%1$d steps apart</item>
+    </plurals>
+    <string name="upcoming_none">Nothing in the next three months. Add birth dates, or when a couple got together, and they appear here.</string>
+    <string name="upcoming_today">today</string>
+    <string name="upcoming_tomorrow">tomorrow</string>
+    <string name="upcoming_in_days">in %1$d days</string>
+    <string name="upcoming_birthday">Birthday</string>
+    <string name="upcoming_turns">Turns %1$d</string>
+    <string name="upcoming_anniversary">Anniversary</string>
+    <string name="upcoming_anniversary_years">%1$d years together</string>
+    <string name="upcoming_remembrance">Remembrance</string>
+    <string name="upcoming_remembrance_years">%1$d years since</string>
+    <string name="insights_none">Add some people and ties to see the shape of your network.</string>
+    <string name="insights_people">People</string>
+    <string name="insights_ties">Ties</string>
+    <string name="insights_family">Family ties</string>
+    <string name="insights_other">Other ties</string>
+    <string name="insights_clusters">Separate groups</string>
+    <string name="insights_largest">Largest group</string>
+    <string name="insights_hubs">Most connected</string>
+    <string name="insights_alone">Not tied to anyone yet</string>
+    <plurals name="insights_ties_count">
+        <item quantity="one">%1$d tie</item>
+        <item quantity="other">%1$d ties</item>
+    </plurals>
+    <string name="duplicates_none">No one looks entered twice.</string>
+    <string name="duplicates_merge">Merge</string>
+    <string name="duplicates_not_same">Not the same person</string>
+    <string name="duplicates_merge_title">Merge these two?</string>
+    <string name="duplicates_merge_body">Keep %1$s, and move everything from %2$s onto them: ties, facts, files and events. %2$s is then deleted. This cannot be undone.</string>
+    <string name="duplicates_other_way">Keep the other one instead</string>
+    <string name="dup_same_name">same name</string>
+    <string name="dup_swapped">first and last name swapped</string>
+    <string name="dup_nickname">nickname matches</string>
+    <string name="dup_spelling">spelled almost the same</string>
+    <string name="dup_birth">same birth date</string>
 </resources>

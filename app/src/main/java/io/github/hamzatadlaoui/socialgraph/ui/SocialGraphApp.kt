@@ -52,6 +52,8 @@ import io.github.hamzatadlaoui.socialgraph.ui.people.PeopleViewModel
 import io.github.hamzatadlaoui.socialgraph.ui.people.PersonEditScreen
 import io.github.hamzatadlaoui.socialgraph.ui.people.PersonEditViewModel
 import io.github.hamzatadlaoui.socialgraph.ui.person.AddRelationshipScreen
+import io.github.hamzatadlaoui.socialgraph.ui.discover.DiscoverScreen
+import io.github.hamzatadlaoui.socialgraph.ui.discover.DiscoverViewModel
 import io.github.hamzatadlaoui.socialgraph.ui.person.AddRelationshipViewModel
 import io.github.hamzatadlaoui.socialgraph.ui.person.PersonProfileScreen
 import io.github.hamzatadlaoui.socialgraph.ui.person.PersonProfileViewModel
@@ -72,6 +74,7 @@ private object Routes {
     const val PROFILE = "person"
     const val ADD_TIE = "tie"
     const val SETTINGS = "settings"
+    const val DISCOVER = "discover"
     const val PERSON_ID = "personId"
 
     /** Passing no id means a new person. */
@@ -146,6 +149,21 @@ fun SocialGraphApp(container: AppContainer) {
                     onOpenPerson = { id -> navController.navigate(Routes.profile(id)) },
                     onAddPerson = { navController.navigate(Routes.edit()) },
                     onOpenSettings = { navController.navigate(Routes.SETTINGS) },
+                    onOpenDiscover = { navController.navigate(Routes.DISCOVER) },
+                )
+            }
+
+            composable(Routes.DISCOVER) {
+                val viewModel: DiscoverViewModel = viewModel(
+                    factory = viewModelFactory {
+                        initializer { DiscoverViewModel(container.repository) }
+                    },
+                )
+                DiscoverScreen(
+                    viewModel = viewModel,
+                    photos = container.photos,
+                    onOpenPerson = { id -> navController.navigate(Routes.profile(id)) },
+                    onBack = { navController.popBackStack() },
                 )
             }
 
