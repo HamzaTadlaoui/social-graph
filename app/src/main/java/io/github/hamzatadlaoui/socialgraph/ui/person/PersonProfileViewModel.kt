@@ -1,7 +1,10 @@
 package io.github.hamzatadlaoui.socialgraph.ui.person
 
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import io.github.hamzatadlaoui.socialgraph.R
+import io.github.hamzatadlaoui.socialgraph.data.Contents
 import io.github.hamzatadlaoui.socialgraph.data.DocumentEntity
 import io.github.hamzatadlaoui.socialgraph.data.DocumentStore
 import io.github.hamzatadlaoui.socialgraph.data.DocumentTagEntity
@@ -10,14 +13,15 @@ import io.github.hamzatadlaoui.socialgraph.data.FactEntity
 import io.github.hamzatadlaoui.socialgraph.data.PeopleRepository
 import io.github.hamzatadlaoui.socialgraph.data.PersonDateEntity
 import io.github.hamzatadlaoui.socialgraph.data.PhotoStore
-import io.github.hamzatadlaoui.socialgraph.model.FuzzyDate
-import io.github.hamzatadlaoui.socialgraph.graph.Edge
+import io.github.hamzatadlaoui.socialgraph.model.TypedDate
+import io.github.hamzatadlaoui.socialgraph.ui.Remover
 import io.github.hamzatadlaoui.socialgraph.graph.Kinship
 import io.github.hamzatadlaoui.socialgraph.graph.PeopleGraph
 import io.github.hamzatadlaoui.socialgraph.graph.impliedKin
 import io.github.hamzatadlaoui.socialgraph.data.PersonEntity
 import io.github.hamzatadlaoui.socialgraph.data.RelationshipEntity
 import io.github.hamzatadlaoui.socialgraph.model.RelationshipType
+import android.content.res.Resources
 import android.net.Uri
 import java.io.File
 import androidx.annotation.StringRes
@@ -34,10 +38,13 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlin.coroutines.CoroutineContext
 
 /** One tie, with the person at the other end of it already looked up. */
 data class Tie(val relationship: RelationshipEntity, val other: PersonEntity)
@@ -51,7 +58,7 @@ data class Tie(val relationship: RelationshipEntity, val other: PersonEntity)
 data class ImpliedTie(
     val other: PersonEntity,
     val kinship: Kinship,
-    val throughName: String?,
+    val through: PersonEntity?,
     val side: Gender = Gender.UNKNOWN,
     val via: Gender = Gender.UNKNOWN,
 ) {
@@ -72,7 +79,30 @@ class PersonProfileViewModel(
     // than the database, so it is the one thing this cannot cover.
     private val photos: PhotoStore? = null,
     private val files: DocumentStore? = null,
+    private val remover: Remover = Remover(repository, null, null),
+    private val saved: SavedStateHandle = SavedStateHandle(),
+    work: CoroutineContext = Dispatchers.Default,
 ) : ViewModel() {
+
+    /** Which section is open: remembered, so coming back from a relative's page is coming back to where one was. */
+    var tab by mutableStateOf(ProfileTab.fromKey(saved.get<String>(KEY_TAB)))
+        private set
+
+    fun open(tab: ProfileTab) {
+        this.tab = tab
+        saved[KEY_TAB] = tab.key
+    }
+
+    /**
+     * Everyone and every tie, once: four of the things on this page are
+     * worked out from the whole family, and each used to read all of it and
+     * put its own graph together on the main thread.
+     */
+    private data class Family(val people: Map<String, PersonEntity>, val ties: List<RelationshipEntity>, val graph: PeopleGraph)
+
+    private val family = combine(repository.allRelationships(), repository.people()) { ties, people ->
+        Family(people.associateBy { it.id }, ties, PeopleGraph.of(ties))
+    }.flowOn(work).shareIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), replay = 1)
 
     val person: StateFlow<PersonEntity?> = repository.person(personId)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
@@ -82,26 +112,25 @@ class PersonProfileViewModel(
      * children of the same parent being siblings, and so on. Worked out from the
      * whole database rather than stored, so they can never go stale.
      */
-    val implied: StateFlow<List<ImpliedTie>> =
-        combine(repository.allRelationships(), repository.people()) { relationships, people ->
-            val graph = PeopleGraph(
-                relationships.map { Edge(it.pairId, it.fromId, it.toId, it.type) },
-            )
-            val byId = people.associateBy { it.id }
-            impliedKin(graph, personId).mapNotNull { implied ->
-                byId[implied.personId]?.let {
-                    val side = parentLineOf(graph, personId, implied)?.let { id -> byId[id]?.effectiveGender }
-                    val via = implied.throughId?.let { id -> byId[id]?.effectiveGender }
-                    ImpliedTie(
-                        other = it,
-                        kinship = implied.kinship,
-                        throughName = byId[implied.throughId]?.displayName,
-                        side = side ?: Gender.UNKNOWN,
-                        via = via ?: Gender.UNKNOWN,
-                    )
-                }
-            }.sortedWith(compareBy({ it.kinship.ordinal }, { it.other.fullName.lowercase() }))
-        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+    val implied: StateFlow<List<ImpliedTie>> = family.map { (byId, _, graph) ->
+        impliedKin(graph, personId).mapNotNull { implied ->
+            byId[implied.personId]?.let {
+                val side = parentLineOf(graph, personId, implied)?.let { id -> byId[id]?.effectiveGender }
+                val via = implied.throughId?.let { id -> byId[id]?.effectiveGender }
+                ImpliedTie(
+                    other = it,
+                    kinship = implied.kinship,
+                    through = byId[implied.throughId],
+                    side = side ?: Gender.UNKNOWN,
+                    via = via ?: Gender.UNKNOWN,
+                )
+            }
+        }.sortedWith(compareBy({ it.kinship.ordinal }, { it.other.fullName.lowercase() }))
+    }.flowOn(work).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    /** Who they are, in words; see [About]. */
+    val about: StateFlow<About?> = family.map { About.of(personId, it.people.values.toList(), it.ties) }
+        .flowOn(work).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     /** Every document this person has been tagged in - the other end of a tag. */
     val documents: StateFlow<List<DocumentEntity>> = repository.documentsOf(personId)
@@ -143,13 +172,9 @@ class PersonProfileViewModel(
      * recorded - what an Arabic page reads as "ibn ... ibn ...". Empty when
      * no father is known; see [fatherOf] for what counts as knowing.
      */
-    val lineage: StateFlow<List<PersonEntity>> =
-        combine(repository.allRelationships(), repository.people()) { relationships, people ->
-            val graph = PeopleGraph(relationships.map { Edge(it.pairId, it.fromId, it.toId, it.type) })
-            val byId = people.associateBy { it.id }
-            paternalLine(graph, personId, { byId[it]?.effectiveGender ?: Gender.UNKNOWN }, LINEAGE_DEPTH)
-                .mapNotNull { byId[it] }
-        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+    val lineage: StateFlow<List<PersonEntity>> = family.map { (byId, _, graph) ->
+        paternalLine(graph, personId, { byId[it]?.effectiveGender ?: Gender.UNKNOWN }, LINEAGE_DEPTH).mapNotNull { byId[it] }
+    }.flowOn(work).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     /**
      * A picture waiting to be framed for this person: one just copied in from
@@ -224,22 +249,26 @@ class PersonProfileViewModel(
         if (previous.isNotEmpty()) withContext(Dispatchers.IO) { photos?.delete(previous) }
     }
 
-    val ties: StateFlow<List<Tie>> =
-        combine(repository.relationshipsOf(personId), repository.people()) { relationships, people ->
-            val byId = people.associateBy { it.id }
-            relationships.mapNotNull { relationship ->
-                byId[relationship.toId]?.let { Tie(relationship, it) }
-            }.sortedBy { it.other.fullName.lowercase() }
-        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+    val ties: StateFlow<List<Tie>> = family.map { (byId, ties, _) ->
+        ties.filter { it.fromId == personId }
+            .mapNotNull { tie -> byId[tie.toId]?.let { Tie(tie, it) } }
+            .sortedBy { it.other.fullName.lowercase() }
+    }.flowOn(work).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    fun unlink(tie: Tie) {
-        viewModelScope.launch { repository.unlink(tie.relationship) }
+    fun unlink(tie: Tie) = remove(
+        { all -> Contents(relationships = all.relationships.filter { it.pairId == tie.relationship.pairId }) },
+        { it.getString(R.string.removed_tie, tie.other.fullName) },
+    ) { repository.unlink(tie.relationship) }
+
+    /** Every removal on this page goes through here, so every one of them can be taken back. */
+    private fun remove(rows: (Contents) -> Contents, words: (Resources) -> String, delete: suspend () -> Unit) {
+        viewModelScope.launch { remover.remove(rows, words, delete) }
     }
 
     /** When a tie began and, if it has, ended - typed the way every date in the app is. */
     fun setTieDates(tie: Tie, start: String, end: String) {
         viewModelScope.launch {
-            repository.setTieDates(tie.relationship, FuzzyDate.parse(start), FuzzyDate.parse(end))
+            repository.setTieDates(tie.relationship, TypedDate.read(start).dateOrUnknown, TypedDate.read(end).dateOrUnknown)
         }
     }
 
@@ -250,7 +279,7 @@ class PersonProfileViewModel(
 
     /** Adds one, or changes [id]. Nothing is saved without both what it is and a date. */
     fun saveDate(id: String?, label: String, date: String, yearly: Boolean) {
-        val parsed = FuzzyDate.parse(date)
+        val parsed = TypedDate.read(date).dateOrUnknown
         if (label.isBlank() || !parsed.isKnown) return
         viewModelScope.launch {
             val existing = id?.let { wanted -> dates.value.firstOrNull { it.id == wanted } }
@@ -261,7 +290,11 @@ class PersonProfileViewModel(
     }
 
     fun deleteDate(id: String) {
-        viewModelScope.launch { repository.deletePersonDate(id) }
+        val label = dates.value.firstOrNull { it.id == id }?.label.orEmpty()
+        remove(
+            { all -> Contents(personDates = all.personDates.filter { it.id == id }) },
+            { it.getString(R.string.removed_named, label) },
+        ) { repository.deletePersonDate(id) }
     }
 
     /**
@@ -300,7 +333,11 @@ class PersonProfileViewModel(
     }
 
     fun deleteFact(id: String) {
-        viewModelScope.launch { repository.deleteFact(id) }
+        val text = facts.value.firstOrNull { it.id == id }?.text.orEmpty()
+        remove(
+            { all -> Contents(facts = all.facts.filter { it.id == id }) },
+            { it.getString(R.string.removed_named, text) },
+        ) { repository.deleteFact(id) }
     }
 
     /**
@@ -313,5 +350,9 @@ class PersonProfileViewModel(
         val fileStore = files ?: return
         val source = fileStore.file(taggedPhoto.document.fileName).takeIf { it.isFile } ?: return
         framing = PhotoToFrame(source, copied = null, region = taggedPhoto.tag.takeUnless { it.whole }?.box())
+    }
+
+    private companion object {
+        const val KEY_TAB = "tab"
     }
 }

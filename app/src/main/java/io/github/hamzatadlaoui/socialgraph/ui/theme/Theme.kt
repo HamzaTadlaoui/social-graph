@@ -6,7 +6,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 
 /**
  * Cold and clinical: this is a surveillance desk, and the palette, the condensed
@@ -31,9 +34,10 @@ fun SocialGraphTheme(
         dark -> DarkColors
         else -> LightColors
     }
+    val arabic = LocalLayoutDirection.current == LayoutDirection.Rtl
     MaterialTheme(
         colorScheme = colors,
-        typography = SocialGraphTypography,
+        typography = remember(arabic) { socialGraphTypography(joinedLetters = arabic) },
         shapes = SocialGraphShapes,
         content = content,
     )

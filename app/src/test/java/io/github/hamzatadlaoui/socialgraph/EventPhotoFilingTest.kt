@@ -1,16 +1,17 @@
 package io.github.hamzatadlaoui.socialgraph
 
+import io.github.hamzatadlaoui.socialgraph.data.Contents
 import io.github.hamzatadlaoui.socialgraph.data.EventEntity
 import io.github.hamzatadlaoui.socialgraph.data.EventPhotoEntity
 import io.github.hamzatadlaoui.socialgraph.data.EventPhotoFiling
 import io.github.hamzatadlaoui.socialgraph.data.PickedFile
 import io.github.hamzatadlaoui.socialgraph.model.FuzzyDate
+import java.io.File
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.File
 
 class EventPhotoFilingTest {
 
@@ -48,7 +49,7 @@ class EventPhotoFilingTest {
     @Test
     fun `an old event photo is copied, filed under the event, and only then deleted`() = runTest {
         val repository = FakePeopleRepository()
-        repository.restoreEvents(listOf(wedding), emptyList(), listOf(oldStyle("a.jpg")))
+        repository.putBack(Contents(events = listOf(wedding), eventPhotos = listOf(oldStyle("a.jpg"))))
         val files = FakeFiles(repository)
 
         assertEquals(1, EventPhotoFiling(repository, files).run())
@@ -68,7 +69,7 @@ class EventPhotoFilingTest {
         val repository = FakePeopleRepository()
         val gone = oldStyle("gone.jpg")
         val broken = oldStyle("broken.jpg")
-        repository.restoreEvents(listOf(wedding), emptyList(), listOf(gone, broken))
+        repository.putBack(Contents(events = listOf(wedding), eventPhotos = listOf(gone, broken)))
         val files = FakeFiles(repository, missing = setOf("gone.jpg"), unreadable = setOf("broken.jpg"))
 
         assertEquals(0, EventPhotoFiling(repository, files).run())
@@ -82,7 +83,7 @@ class EventPhotoFilingTest {
     fun `photos already filed are not touched, so a second run moves nothing`() = runTest {
         val repository = FakePeopleRepository()
         val filed = EventPhotoEntity(id = "photo-filed", eventId = wedding.id, documentId = "kept")
-        repository.restoreEvents(listOf(wedding), emptyList(), listOf(filed, oldStyle("a.jpg")))
+        repository.putBack(Contents(events = listOf(wedding), eventPhotos = listOf(filed, oldStyle("a.jpg"))))
         val files = FakeFiles(repository)
         val filing = EventPhotoFiling(repository, files)
 
@@ -96,7 +97,7 @@ class EventPhotoFilingTest {
     @Test
     fun `a photo whose event has gone is still filed, untitled`() = runTest {
         val repository = FakePeopleRepository()
-        repository.restoreEvents(emptyList(), emptyList(), listOf(oldStyle("orphan.jpg")))
+        repository.putBack(Contents(events = emptyList(), eventPhotos = listOf(oldStyle("orphan.jpg"))))
 
         assertEquals(1, EventPhotoFiling(repository, FakeFiles(repository)).run())
 

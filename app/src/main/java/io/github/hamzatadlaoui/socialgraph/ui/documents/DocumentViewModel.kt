@@ -2,6 +2,8 @@ package io.github.hamzatadlaoui.socialgraph.ui.documents
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import io.github.hamzatadlaoui.socialgraph.R
+import io.github.hamzatadlaoui.socialgraph.data.Contents
 import io.github.hamzatadlaoui.socialgraph.data.DocumentEntity
 import io.github.hamzatadlaoui.socialgraph.data.DocumentStore
 import io.github.hamzatadlaoui.socialgraph.data.DocumentTagEntity
@@ -11,8 +13,10 @@ import io.github.hamzatadlaoui.socialgraph.data.EventPhotoFiling
 import io.github.hamzatadlaoui.socialgraph.data.PeopleRepository
 import io.github.hamzatadlaoui.socialgraph.data.PersonEntity
 import io.github.hamzatadlaoui.socialgraph.data.PhotoStore
+import io.github.hamzatadlaoui.socialgraph.data.aboutDocument
 import io.github.hamzatadlaoui.socialgraph.model.Corner
 import io.github.hamzatadlaoui.socialgraph.model.CropBox
+import io.github.hamzatadlaoui.socialgraph.ui.Remover
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -47,6 +51,7 @@ class DocumentViewModel(
     private val files: DocumentStore,
     private val photos: PhotoStore,
     private val documentId: String,
+    private val remover: Remover,
 ) : ViewModel() {
 
     /** Read once per file: the header is all it takes, but it is still a file read. */
@@ -221,17 +226,23 @@ class DocumentViewModel(
     fun removeDraft() {
         val tagId = _draft.value?.tagId
         _draft.value = null
-        if (tagId != null) viewModelScope.launch { repository.untag(tagId) }
+        if (tagId != null) untag(tagId)
     }
 
     fun untag(tagId: String) {
-        viewModelScope.launch { repository.untag(tagId) }
+        val name = state.value.tagged.firstOrNull { it.tag.id == tagId }?.person?.fullName.orEmpty()
+        viewModelScope.launch {
+            remover.remove(
+                rows = { all -> Contents(tags = all.tags.filter { it.id == tagId }) },
+                words = { it.getString(R.string.removed_named, name) },
+            ) { repository.untag(tagId) }
+        }
     }
 
     fun updateDetails(title: String, notes: String) {
-        val current = state.value.document ?: return
         viewModelScope.launch {
-            repository.saveDocument(current.copy(title = title, notes = notes))
+            val current = repository.findDocument(documentId) ?: return@launch
+            repository.saveDocument(current.copy(title = title.trim(), notes = notes.trim()))
         }
     }
 
@@ -255,20 +266,28 @@ class DocumentViewModel(
                 onDone(false)
                 return@launch
             }
+            // As they are now, not as they were when this page was drawn.
+            val person = repository.find(tagged.person.id)
+            if (person == null) {
+                photos.delete(name)
+                onDone(false)
+                return@launch
+            }
             // The old photo goes only once the new one is safely written.
-            val previous = tagged.person.photo
-            repository.save(tagged.person.copy(photo = name))
-            if (previous.isNotEmpty()) photos.delete(previous)
+            repository.save(person.copy(photo = name))
+            if (person.photo.isNotEmpty()) photos.delete(person.photo)
             onDone(true)
         }
     }
 
-    /** Deletes the row and the file behind it; one without the other is litter. */
+    /** Takes the document off the shelf; the file behind it goes once nobody can ask for it back. */
     fun delete(onDone: () -> Unit) {
         val current = state.value.document ?: return
         viewModelScope.launch {
-            repository.deleteDocument(current)
-            files.delete(current.fileName)
+            remover.remove(
+                rows = { it.aboutDocument(documentId) },
+                words = { it.getString(R.string.document_removed) },
+            ) { repository.deleteDocument(current) }
             onDone()
         }
     }

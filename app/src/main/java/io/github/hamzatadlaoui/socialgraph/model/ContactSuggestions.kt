@@ -1,8 +1,6 @@
 package io.github.hamzatadlaoui.socialgraph.model
 
 import io.github.hamzatadlaoui.socialgraph.data.PersonEntity
-import java.text.Normalizer
-import java.util.Locale
 
 /**
  * Someone in the phone's contacts, as much of them as the app has a place for.
@@ -99,30 +97,18 @@ object ContactSuggestions {
         val y = year.toInt()
         val m = month.toInt()
         val d = day.toInt()
-        if (y !in 1..9999 || m !in 1..12 || d !in 1..daysIn(y, m)) return FuzzyDate.Unknown
+        if (y !in 1..9999 || m !in 1..12 || d !in 1..FuzzyDate.daysIn(y, m)) return FuzzyDate.Unknown
         return FuzzyDate(y, m, d)
     }
 
-    private fun daysIn(year: Int, month: Int): Int = when (month) {
-        2 -> if (year % 4 == 0 && (year % 100 != 0 || year % 400 == 0)) 29 else 28
-        4, 6, 9, 11 -> 30
-        else -> 31
-    }
+    /** Whether [contact] is one being searched for: in the name or nickname, by the rules every search here follows. */
+    fun matches(contact: PhoneContact, query: String): Boolean =
+        PeopleSearch.matches("${contact.name} ${contact.nickname}", query)
 
-    /** Whether [contact] is one being searched for: in the name or nickname, case and accents aside. */
-    fun matches(contact: PhoneContact, query: String): Boolean {
-        val wanted = fold(query.trim())
-        return wanted.isEmpty() || fold(contact.name).contains(wanted) || fold(contact.nickname).contains(wanted)
-    }
+    /** A name as a set of plain words: case, accents, punctuation, word order and Arabic spelling do not count. */
+    fun words(name: String): Set<String> = PeopleSearch.words(name).toSet()
 
-    /** A name as a set of plain words: case, accents, punctuation and word order do not count. */
-    fun words(name: String): Set<String> =
-        fold(name).split(Regex("[^\\p{L}\\p{N}]+")).filter { it.isNotEmpty() }.toSet()
-
-    private fun fold(text: String): String =
-        Normalizer.normalize(text, Normalizer.Form.NFD)
-            .replace(Regex("\\p{Mn}+"), "")
-            .lowercase(Locale.ROOT)
+    private fun fold(text: String): String = FamilyNames.fold(text)
 
     private val DASHED = Regex("^(\\d{4})-(\\d{1,2})-(\\d{1,2})")
     private val COMPACT = Regex("(\\d{4})(\\d{2})(\\d{2})")

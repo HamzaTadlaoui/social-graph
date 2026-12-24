@@ -2,8 +2,11 @@
 <!-- Only the document folder is ever shared, and only for as long as the
      receiving app holds the grant. Nothing else in files/ is reachable.
      The camera folder in the cache is where the phone's camera app writes a
-     photo being taken for the app: one file, for that one picture. -->
+     photo being taken for the app: one file, for that one picture. The outbox
+     holds the one file or picture being sent, and is emptied before the next
+     and whenever the app starts. -->
 <paths>
     <files-path name="documents" path="documents/" />
     <cache-path name="camera" path="camera/" />
+    <cache-path name="outbox" path="outbox/" />
 </paths>

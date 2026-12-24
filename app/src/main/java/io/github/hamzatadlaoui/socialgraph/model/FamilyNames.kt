@@ -63,6 +63,19 @@ object FamilyNames {
         return name to family
     }
 
+    /**
+     * The same, going by the family names already in use when nobody's in
+     * particular is expected: "Inès Belkacemi" is Inès of the Belkacemis once
+     * there is one of them here, and one whole name until then - which of two
+     * unknown words is the family is not something to guess.
+     */
+    fun splitKnown(typed: String, expected: String, known: Collection<String>): Pair<String, String> {
+        if (expected.isNotBlank()) return split(typed, expected)
+        val folded = fold(typed.trim())
+        val family = known.map { it.trim() }.filter { it.isNotEmpty() && folded.endsWith(" " + fold(it)) }.maxByOrNull { it.length }
+        return split(typed, family.orEmpty())
+    }
+
     /** Lower case, accents off, Arabic short vowels off: what two spellings are compared by. */
     fun fold(text: String): String =
         Normalizer.normalize(text.lowercase(), Normalizer.Form.NFD)

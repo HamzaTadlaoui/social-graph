@@ -10,18 +10,24 @@ import io.github.hamzatadlaoui.socialgraph.data.EventEntity
 import io.github.hamzatadlaoui.socialgraph.data.PeopleRepository
 import io.github.hamzatadlaoui.socialgraph.data.PersonEntity
 import io.github.hamzatadlaoui.socialgraph.model.Day
+import io.github.hamzatadlaoui.socialgraph.model.Dismissed
 import io.github.hamzatadlaoui.socialgraph.model.Occasion
 import io.github.hamzatadlaoui.socialgraph.model.Occasions
+import io.github.hamzatadlaoui.socialgraph.model.PeopleSearch
+import io.github.hamzatadlaoui.socialgraph.ui.gaps.GapsViewModel
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.util.Calendar
+import kotlin.coroutines.CoroutineContext
 
 /** One date on the Calendar, with the people it is about already looked up. */
 data class CalendarEntry(val occasion: Occasion, val people: List<PersonEntity>)
@@ -35,6 +41,9 @@ data class CalendarEntry(val occasion: Occasion, val people: List<PersonEntity>)
 @OptIn(ExperimentalCoroutinesApi::class)
 class EventsViewModel(
     private val repository: PeopleRepository,
+    // Null only in tests, which have no Context to remember anything in.
+    private val dismissed: Dismissed? = null,
+    work: CoroutineContext = Dispatchers.Default,
     private val today: () -> Day = ::currentDay,
 ) : ViewModel() {
 
@@ -46,9 +55,11 @@ class EventsViewModel(
     val events: StateFlow<List<EventEntity>> = term
         .flatMapLatest { repository.searchEvents(it) }
         .map { it.sortedWith(EventEntity.NEWEST_FIRST) }
+        .flowOn(work)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    val upcoming: StateFlow<List<CalendarEntry>> = combine(
+    /** Null until the database has answered: a calendar that is still opening is not an empty one. */
+    val upcoming: StateFlow<List<CalendarEntry>?> = combine(
         repository.people(),
         repository.allRelationships(),
         repository.events(),
@@ -58,8 +69,20 @@ class EventsViewModel(
         val byId = people.associateBy { it.id }
         Occasions.upcoming(people, ties, events, dates, today())
             .map { occasion -> CalendarEntry(occasion, occasion.people.mapNotNull { byId[it] }) }
-            .filter { entry -> term.isBlank() || entry.matches(term.trim()) }
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+            .filter { entry -> term.isBlank() || entry.matches(term) }
+    }.flowOn(work).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    /** How many of the living have a whole birth date, out of how many, and how many questions there are in all. */
+    data class Missing(val known: Int = 0, val of: Int = 0, val questions: Int = 0)
+
+    val missing: StateFlow<Missing> = combine(
+        repository.people(),
+        GapsViewModel.gapsOf(repository, dismissed),
+        dismissed?.keys ?: MutableStateFlow(emptySet()),
+    ) { people, gaps, never ->
+        val (known, of) = GapsViewModel.birthdaysKnown(people, never)
+        Missing(known, of, gaps.size)
+    }.flowOn(work).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), Missing())
 
     fun onQueryChange(value: String) {
         query = value
@@ -74,20 +97,28 @@ class EventsViewModel(
      * event" button arrives this way.
      */
     fun createDraft(attendeeId: String? = null, onDone: (EventEntity) -> Unit) {
+        if (creating) return
+        creating = true
         viewModelScope.launch {
-            val created = repository.saveEvent(EventEntity())
-            if (attendeeId != null) {
-                repository.attend(EventAttendeeEntity(eventId = created.id, personId = attendeeId))
+            try {
+                val created = repository.saveEvent(EventEntity())
+                if (attendeeId != null) {
+                    repository.attend(EventAttendeeEntity(eventId = created.id, personId = attendeeId))
+                }
+                onDone(created)
+            } finally {
+                creating = false
             }
-            onDone(created)
         }
     }
 
+    /** Two quick taps are one event. */
+    private var creating = false
+
     private fun CalendarEntry.matches(term: String): Boolean =
-        occasion.label.contains(term, ignoreCase = true) ||
+        PeopleSearch.matches(occasion.label, term) ||
             people.any { person ->
-                listOf(person.fullName, person.shownName(arabic = true), person.nickname)
-                    .any { it.contains(term, ignoreCase = true) }
+                listOf(person.fullName, person.shownName(arabic = true), person.nickname).any { PeopleSearch.matches(it, term) }
             }
 }
 

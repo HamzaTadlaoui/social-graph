@@ -20,18 +20,16 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.PersonAdd
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -43,7 +41,6 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -60,6 +57,9 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.app.ActivityCompat
@@ -71,6 +71,8 @@ import io.github.hamzatadlaoui.socialgraph.R
 import io.github.hamzatadlaoui.socialgraph.model.ContactSuggestions
 import io.github.hamzatadlaoui.socialgraph.model.FuzzyDate
 import io.github.hamzatadlaoui.socialgraph.model.PhoneContact
+import io.github.hamzatadlaoui.socialgraph.ui.BigButton
+import io.github.hamzatadlaoui.socialgraph.ui.TitleBar
 import io.github.hamzatadlaoui.socialgraph.ui.display
 import io.github.hamzatadlaoui.socialgraph.ui.initials
 import kotlinx.coroutines.Dispatchers
@@ -81,7 +83,6 @@ import kotlinx.coroutines.withContext
  * tap or set aside for good. Access to the contacts is asked for here, with
  * what will and will not be read said first, and never anywhere else.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ContactSuggestionsScreen(
     viewModel: ContactSuggestionsViewModel,
@@ -114,16 +115,7 @@ fun ContactSuggestionsScreen(
     }
 
     Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text(stringResource(R.string.contacts_suggest)) },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back))
-                    }
-                },
-            )
-        },
+        topBar = { TitleBar(stringResource(R.string.contacts_suggest), onBack = onBack) },
         snackbarHost = { SnackbarHost(snackbars) },
     ) { padding ->
         Box(modifier = Modifier.padding(padding).fillMaxSize()) {
@@ -173,9 +165,7 @@ private fun AskForAccess(refused: Boolean, onlyInSettings: Boolean, onAllow: () 
                 textAlign = TextAlign.Center,
             )
         }
-        Button(onClick = onAllow) {
-            Text(stringResource(if (onlyInSettings) R.string.contacts_open_settings else R.string.contacts_allow))
-        }
+        BigButton(stringResource(if (onlyInSettings) R.string.contacts_open_settings else R.string.contacts_allow), onAllow)
     }
 }
 
@@ -200,7 +190,7 @@ private fun Suggestions(viewModel: ContactSuggestionsViewModel) {
             list == null -> Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator()
             }
-            else -> LazyColumn(modifier = Modifier.fillMaxSize()) {
+            else -> LazyColumn(modifier = Modifier.fillMaxSize().navigationBarsPadding()) {
                 if (list.isEmpty()) {
                     item(key = "empty") {
                         Text(
@@ -252,24 +242,23 @@ private fun ContactRow(contact: PhoneContact, onAdd: () -> Unit, onHide: () -> U
     ) {
         ContactFace(contact)
         Column(modifier = Modifier.weight(1f)) {
-            Text(contact.name, style = MaterialTheme.typography.bodyLarge)
+            Text(contact.name, style = MaterialTheme.typography.titleMedium)
             if (details.isNotEmpty()) {
                 Text(
                     text = details,
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }
+        val adds = stringResource(R.string.add_named, contact.name)
+        Button(onClick = onAdd, modifier = Modifier.semantics { contentDescription = adds }) { Text(stringResource(R.string.add)) }
         IconButton(onClick = onHide) {
             Icon(
-                Icons.Default.VisibilityOff,
-                stringResource(R.string.contact_hide),
+                Icons.Default.Close,
+                stringResource(R.string.contact_hide, contact.name),
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-        }
-        IconButton(onClick = onAdd) {
-            Icon(Icons.Default.PersonAdd, stringResource(R.string.contact_add), tint = MaterialTheme.colorScheme.primary)
         }
     }
 }
@@ -292,7 +281,8 @@ private fun ContactFace(contact: PhoneContact) {
         modifier = Modifier
             .size(44.dp)
             .clip(RectangleShape)
-            .background(MaterialTheme.colorScheme.primaryContainer),
+            .background(MaterialTheme.colorScheme.primaryContainer)
+            .clearAndSetSemantics {},
         contentAlignment = Alignment.Center,
     ) {
         val image = bitmap

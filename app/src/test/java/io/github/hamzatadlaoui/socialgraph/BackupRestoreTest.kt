@@ -3,13 +3,6 @@ package io.github.hamzatadlaoui.socialgraph
 import io.github.hamzatadlaoui.socialgraph.data.PersonEntity
 import io.github.hamzatadlaoui.socialgraph.data.streamToFile
 import io.github.hamzatadlaoui.socialgraph.export.Backup
-import org.junit.Assert.assertArrayEquals
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
-import org.junit.Rule
-import org.junit.Test
-import org.junit.rules.TemporaryFolder
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -17,6 +10,14 @@ import java.io.IOException
 import java.io.InputStream
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
 
 /** Restoring the files in a backup: streamed to disk, and only where they belong. */
 class BackupRestoreTest {
@@ -57,7 +58,7 @@ class BackupRestoreTest {
             putDocument = { name, input -> streamToFile(input, File(documents, name)) },
         )
 
-        assertEquals(listOf("Ali"), restored.people.map { it.displayName })
+        assertEquals(listOf("Ali"), (restored as Backup.Read.Whole).rows.people.map { it.displayName })
         assertArrayEquals(byteArrayOf(1, 2, 3), File(photos, "face.jpg").readBytes())
         assertArrayEquals(video, File(documents, "wedding.mp4").readBytes())
     }
@@ -82,13 +83,31 @@ class BackupRestoreTest {
     }
 
     @Test
-    fun `documents are skipped, not failed, when there is nowhere to put them`() {
-        val restored = Backup.read(
-            ByteArrayInputStream(zip("backup.json" to json, "documents/a.pdf" to byteArrayOf(1))),
-            putPhoto = { _, _ -> },
-            putDocument = null,
-        )
-        assertEquals(1, restored.people.size)
+    fun `a record that points outside its folder comes back pointing at nothing`() {
+        // What this used to do: the photo of a deleted person is deleted, and
+        // "../databases/social-graph.db" is not a photo.
+        val crafted = Backup.toJson(
+            listOf(PersonEntity(id = "a", displayName = "Ali", photo = "../databases/social-graph.db")),
+            emptyList(),
+        ).toString().toByteArray()
+        val read = Backup.read(ByteArrayInputStream(zip("backup.json" to crafted)), putPhoto = { _, _ -> }, putDocument = { _, _ -> })
+        assertEquals("", (read as Backup.Read.Whole).rows.people.single().photo)
+    }
+
+    @Test
+    fun `a file that unpacks to far more than it should is given up on`() {
+        val bomb = zip("part.json" to json, "photos/a.jpg" to ByteArray(11 * 1024 * 1024))
+        assertThrows(Backup.TooBig::class.java) {
+            Backup.read(ByteArrayInputStream(bomb), Backup.Limits.PART, putPhoto = { _, bytes -> bytes.readBytes() }, putDocument = { _, _ -> })
+        }
+    }
+
+    @Test
+    fun `something else altogether is not ours, and a newer backup says so`() {
+        fun read(bytes: ByteArray) = Backup.read(ByteArrayInputStream(bytes), putPhoto = { _, _ -> }, putDocument = { _, _ -> })
+        assertEquals(Backup.Read.NotOurs, read("just some text".toByteArray()))
+        assertEquals(Backup.Read.NotOurs, read(zip("holiday.txt" to byteArrayOf(1))))
+        assertEquals(Backup.Read.TooNew, read(zip("backup.json" to """{"version": 999, "people": []}""".toByteArray())))
     }
 
     @Test

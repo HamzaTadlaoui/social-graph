@@ -31,6 +31,7 @@ data class Day(val year: Int, val month: Int, val day: Int) {
 fun ageOn(birth: FuzzyDate, on: Day): Int? {
     val year = birth.year ?: return null
     if (birth.approximate) return null
+    if (!birth.exists) return null
     val month = birth.month ?: return null
     val hadBirthday = when {
         on.month != month -> on.month > month
@@ -57,6 +58,7 @@ fun upcomingBirthdays(
     within: Int = 30,
 ): List<UpcomingBirthday> = people.mapNotNull { (id, dates) ->
     val (birth, death) = dates
+    if (!birth.exists) return@mapNotNull null
     val month = birth.month ?: return@mapNotNull null
     val day = birth.day ?: return@mapNotNull null
     if (death.isKnown) return@mapNotNull null

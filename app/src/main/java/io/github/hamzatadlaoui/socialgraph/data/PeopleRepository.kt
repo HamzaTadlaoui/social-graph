@@ -4,7 +4,9 @@ import androidx.room.withTransaction
 import io.github.hamzatadlaoui.socialgraph.model.Certainty
 import io.github.hamzatadlaoui.socialgraph.model.FuzzyDate
 import io.github.hamzatadlaoui.socialgraph.model.RelationshipType
+import io.github.hamzatadlaoui.socialgraph.model.PeopleSearch
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
 
 /**
  * Everything the screens are allowed to ask of the database.
@@ -33,7 +35,11 @@ interface PeopleRepository {
 
     suspend fun delete(person: PersonEntity)
 
-    /** Records a tie, and the same tie seen from the other end. */
+    /**
+     * Records a tie, and the same tie seen from the other end. False when
+     * nothing was written: it was already recorded, or it would make someone
+     * their own ancestor.
+     */
     suspend fun link(
         fromId: String,
         toId: String,
@@ -43,7 +49,7 @@ interface PeopleRepository {
         end: FuzzyDate = FuzzyDate.Unknown,
         notes: String = "",
         certainty: Certainty = Certainty.SURE,
-    )
+    ): Boolean
 
     /** Removes a tie from both people. */
     suspend fun unlink(relationship: RelationshipEntity)
@@ -54,8 +60,29 @@ interface PeopleRepository {
     /** Takes the "this is you" mark off everyone except [keep]. */
     suspend fun clearMe(keep: String?)
 
-    /** Everything, for writing a backup. */
+    /** Everyone and every tie. */
     suspend fun snapshot(): Pair<List<PersonEntity>, List<RelationshipEntity>>
+
+    /** Every row there is, read at one moment. */
+    suspend fun everything(): Contents
+
+    /**
+     * Puts the rows of a file in beside what is here, by [rule]; see [Merge].
+     * All of it or none of it.
+     */
+    suspend fun merge(file: Contents, rule: Merge.Rule, sameAs: Map<String, String> = emptyMap()): Merge.Plan
+
+    /** Writes rows back just as they were - what "Undo" does. All of them or none. */
+    suspend fun putBack(rows: Contents)
+
+    /** Empties the database and fills it with [rows]: going back to how things were before an import. */
+    suspend fun replaceWith(rows: Contents)
+
+    /**
+     * Folds [duplicateId] into [keptId]: everything known about the one is
+     * now known about the other, where it had nothing of its own to say.
+     */
+    suspend fun fold(duplicateId: String, keptId: String)
 
     /**
      * Puts a backup back. People and ties are matched on the ids they were
@@ -93,7 +120,6 @@ interface PeopleRepository {
 
     suspend fun documentSnapshot(): Pair<List<DocumentEntity>, List<DocumentTagEntity>>
 
-    suspend fun restoreDocuments(documents: List<DocumentEntity>, tags: List<DocumentTagEntity>)
 
     // Short categorised facts about a person - section 4.3, and the closest
     // thing this app has to Orwell's own per-category profile lists.
@@ -106,7 +132,6 @@ interface PeopleRepository {
 
     suspend fun factSnapshot(): List<FactEntity>
 
-    suspend fun restoreFacts(facts: List<FactEntity>)
 
     // A person's own dates beyond birth and death - see PersonDateEntity.
 
@@ -120,7 +145,6 @@ interface PeopleRepository {
 
     suspend fun personDateSnapshot(): List<PersonDateEntity>
 
-    suspend fun restorePersonDates(dates: List<PersonDateEntity>)
 
     // Events: a real occasion, fed onto a person's profile the same way a
     // tie is - see EventEntity.
@@ -160,11 +184,6 @@ interface PeopleRepository {
 
     suspend fun eventSnapshot(): Triple<List<EventEntity>, List<EventAttendeeEntity>, List<EventPhotoEntity>>
 
-    suspend fun restoreEvents(
-        events: List<EventEntity>,
-        attendees: List<EventAttendeeEntity>,
-        photos: List<EventPhotoEntity>,
-    )
 }
 
 class RoomPeopleRepository(
@@ -182,7 +201,7 @@ class RoomPeopleRepository(
     override fun people(): Flow<List<PersonEntity>> = people.all()
 
     override fun search(term: String): Flow<List<PersonEntity>> =
-        if (term.isBlank()) people.all() else people.search(term.trim())
+        people.all().map { PeopleSearch.byName(it, term) }
 
     override fun person(id: String): Flow<PersonEntity?> = people.byId(id)
 
@@ -215,9 +234,9 @@ class RoomPeopleRepository(
         end: FuzzyDate,
         notes: String,
         certainty: Certainty,
-    ) {
+    ): Boolean {
         // Nobody is their own sibling.
-        if (fromId == toId) return
+        if (fromId == toId) return false
 
         val forward = RelationshipEntity(
             fromId = fromId,
@@ -229,9 +248,13 @@ class RoomPeopleRepository(
             notes = notes,
             certainty = certainty,
         )
-        // One transaction, so a half-written tie can never be read back.
-        db.withTransaction {
+        // One transaction, so a half-written tie can never be read back, and
+        // two quick taps cannot both find it missing.
+        return db.withTransaction {
+            val said = Ties(relationships.snapshot())
+            if (said.exactly(forward) != null || said.contradicts(forward)) return@withTransaction false
             relationships.insert(listOf(forward, forward.inverse()))
+            true
         }
     }
 
@@ -246,6 +269,75 @@ class RoomPeopleRepository(
 
     override suspend fun snapshot(): Pair<List<PersonEntity>, List<RelationshipEntity>> =
         db.withTransaction { people.snapshot() to relationships.snapshot() }
+
+    override suspend fun everything(): Contents = db.withTransaction {
+        Contents(
+            people = people.snapshot(),
+            relationships = relationships.snapshot(),
+            documents = documents.snapshot(),
+            tags = documents.tagSnapshot(),
+            facts = facts.snapshot(),
+            events = events.snapshot(),
+            attendees = events.attendeeSnapshot(),
+            eventPhotos = events.photoSnapshot(),
+            personDates = personDates.snapshot(),
+        )
+    }
+
+    override suspend fun merge(file: Contents, rule: Merge.Rule, sameAs: Map<String, String>): Merge.Plan =
+        db.withTransaction {
+            val plan = Merge.plan(everything(), file, rule, sameAs)
+            write(
+                when (rule) {
+                    Merge.Rule.NEWEST_WINS -> plan.write
+                    // Changed here and now, whatever the file says: so the
+                    // backup reminder counts them.
+                    Merge.Rule.MINE_STAYS -> plan.write.copy(
+                        people = plan.write.people.map {
+                            it.copy(createdAt = if (it.createdAt == 0L) now() else it.createdAt, updatedAt = now())
+                        },
+                    )
+                },
+            )
+            plan
+        }
+
+    override suspend fun putBack(rows: Contents) = db.withTransaction { write(rows) }
+
+    override suspend fun replaceWith(rows: Contents) = db.withTransaction {
+        // Everything else hangs off these three and goes with them.
+        people.deleteAll()
+        documents.deleteAll()
+        events.deleteAll()
+        write(rows)
+    }
+
+    override suspend fun fold(duplicateId: String, keptId: String) = db.withTransaction {
+        val all = everything()
+        val plan = Merge.plan(
+            mine = all.withoutPerson(duplicateId),
+            file = all.aboutPerson(duplicateId),
+            rule = Merge.Rule.MINE_STAYS,
+            sameAs = mapOf(duplicateId to keptId),
+        )
+        people.find(duplicateId)?.let { people.delete(it) }
+        write(plan.write.copy(people = plan.write.people.map { it.copy(updatedAt = now()) }))
+        // Whichever of the two was "me", the one left is.
+        if (all.people.any { it.id == duplicateId && it.isMe }) people.setMe(keptId)
+    }
+
+    /** People, documents and events first: every other row needs both of its ends to exist. */
+    private suspend fun write(rows: Contents) {
+        people.upsertAll(rows.people)
+        documents.upsertAll(rows.documents)
+        events.upsertAll(rows.events)
+        relationships.upsertAll(rows.relationships)
+        documents.upsertTags(rows.tags)
+        facts.upsertAll(rows.facts)
+        events.upsertAttendees(rows.attendees)
+        events.upsertPhotos(rows.eventPhotos)
+        personDates.upsertAll(rows.personDates)
+    }
 
     override suspend fun restore(
         people: List<PersonEntity>,
@@ -265,8 +357,10 @@ class RoomPeopleRepository(
 
     override fun documents(): Flow<List<DocumentEntity>> = documents.all()
 
+    // Matched here rather than by SQL, whose LIKE takes % and _ for wildcards
+    // and knows no accents: "ecole" has to find "École".
     override fun searchDocuments(term: String): Flow<List<DocumentEntity>> =
-        if (term.isBlank()) documents.all() else documents.search(term.trim())
+        documents.all().map { list -> list.filter { PeopleSearch.matches("${it.title} ${it.originalName} ${it.notes}", term) } }
 
     override fun document(id: String): Flow<DocumentEntity?> = documents.byId(id)
 
@@ -299,20 +393,6 @@ class RoomPeopleRepository(
     override suspend fun documentSnapshot(): Pair<List<DocumentEntity>, List<DocumentTagEntity>> =
         db.withTransaction { documents.snapshot() to documents.tagSnapshot() }
 
-    override suspend fun restoreDocuments(
-        documents: List<DocumentEntity>,
-        tags: List<DocumentTagEntity>,
-    ) {
-        db.withTransaction {
-            this@RoomPeopleRepository.documents.upsertAll(documents)
-            // A tag needs both ends to exist, the same as a tie does.
-            val files = this@RoomPeopleRepository.documents.snapshot().map { it.id }.toSet()
-            val known = this@RoomPeopleRepository.people.snapshot().map { it.id }.toSet()
-            this@RoomPeopleRepository.documents.upsertTags(
-                tags.filter { it.documentId in files && it.personId in known },
-            )
-        }
-    }
 
     override fun factsOf(personId: String): Flow<List<FactEntity>> = facts.factsOf(personId)
 
@@ -326,13 +406,6 @@ class RoomPeopleRepository(
 
     override suspend fun factSnapshot(): List<FactEntity> = facts.snapshot()
 
-    override suspend fun restoreFacts(facts: List<FactEntity>) {
-        db.withTransaction {
-            // A fact needs its person to exist, the same as a tie or a tag does.
-            val known = people.snapshot().map { it.id }.toSet()
-            this@RoomPeopleRepository.facts.upsertAll(facts.filter { it.personId in known })
-        }
-    }
 
     override fun personDates(): Flow<List<PersonDateEntity>> = personDates.all()
 
@@ -348,18 +421,11 @@ class RoomPeopleRepository(
 
     override suspend fun personDateSnapshot(): List<PersonDateEntity> = personDates.snapshot()
 
-    override suspend fun restorePersonDates(dates: List<PersonDateEntity>) {
-        db.withTransaction {
-            // A date needs its person to exist, the same as a fact does.
-            val known = people.snapshot().map { it.id }.toSet()
-            personDates.upsertAll(dates.filter { it.personId in known })
-        }
-    }
 
     override fun events(): Flow<List<EventEntity>> = events.all()
 
     override fun searchEvents(term: String): Flow<List<EventEntity>> =
-        if (term.isBlank()) events.all() else events.search(term.trim())
+        events.all().map { list -> list.filter { PeopleSearch.matches("${it.title} ${it.location} ${it.description}", term) } }
 
     override fun event(id: String): Flow<EventEntity?> = events.byId(id)
 
@@ -403,21 +469,4 @@ class RoomPeopleRepository(
             Triple(events.snapshot(), events.attendeeSnapshot(), events.photoSnapshot())
         }
 
-    override suspend fun restoreEvents(
-        events: List<EventEntity>,
-        attendees: List<EventAttendeeEntity>,
-        photos: List<EventPhotoEntity>,
-    ) {
-        db.withTransaction {
-            this@RoomPeopleRepository.events.upsertAll(events)
-            // An attendee or a photo needs its event to exist, the same as a
-            // tag needs its document to; an attendee also needs its person.
-            val known = this@RoomPeopleRepository.events.snapshot().map { it.id }.toSet()
-            val people = people.snapshot().map { it.id }.toSet()
-            this@RoomPeopleRepository.events.upsertAttendees(
-                attendees.filter { it.eventId in known && it.personId in people },
-            )
-            this@RoomPeopleRepository.events.upsertPhotos(photos.filter { it.eventId in known })
-        }
-    }
 }

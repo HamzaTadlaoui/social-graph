@@ -18,18 +18,6 @@ interface DocumentDao {
     @Query("SELECT * FROM documents WHERE id = :id")
     suspend fun find(id: String): DocumentEntity?
 
-    /** The list's search box: title, original file name and notes all count. */
-    @Query(
-        """
-        SELECT * FROM documents
-        WHERE title        LIKE '%' || :term || '%'
-           OR originalName LIKE '%' || :term || '%'
-           OR notes        LIKE '%' || :term || '%'
-        ORDER BY addedAt DESC
-        """,
-    )
-    fun search(term: String): Flow<List<DocumentEntity>>
-
     @Query("SELECT * FROM documents")
     suspend fun snapshot(): List<DocumentEntity>
 
@@ -68,6 +56,9 @@ interface DocumentDao {
 
     @Delete
     suspend fun delete(document: DocumentEntity)
+
+    @Query("DELETE FROM documents")
+    suspend fun deleteAll()
 
     @Query("DELETE FROM document_tags WHERE id = :tagId")
     suspend fun deleteTag(tagId: String)

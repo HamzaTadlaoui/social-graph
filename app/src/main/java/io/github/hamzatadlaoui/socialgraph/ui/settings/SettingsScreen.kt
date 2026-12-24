@@ -2,7 +2,9 @@ package io.github.hamzatadlaoui.socialgraph.ui.settings
 
 import android.Manifest
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
+import android.text.format.DateUtils
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -11,32 +13,23 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Visibility
-import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -47,9 +40,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
@@ -61,51 +52,44 @@ import io.github.hamzatadlaoui.socialgraph.lock.AppLock
 import io.github.hamzatadlaoui.socialgraph.lock.UnlockOutcome
 import io.github.hamzatadlaoui.socialgraph.lock.rememberDeviceUnlock
 import io.github.hamzatadlaoui.socialgraph.reminders.BirthdayReminders
+import io.github.hamzatadlaoui.socialgraph.ui.OpenSealedDialog
+import io.github.hamzatadlaoui.socialgraph.ui.PasswordField
+import io.github.hamzatadlaoui.socialgraph.ui.SectionHeading
+import io.github.hamzatadlaoui.socialgraph.ui.TitleBar
+import io.github.hamzatadlaoui.socialgraph.ui.people.backupAge
 
-@OptIn(ExperimentalMaterial3Api::class)
+/** Four short lists rather than one long one: what the app looks like, keeping a copy, other people, and the lock. */
 @Composable
-fun SettingsScreen(viewModel: SettingsViewModel, onOpenGenders: () -> Unit, onBack: () -> Unit) {
+fun SettingsScreen(viewModel: SettingsViewModel, onOpenGenders: () -> Unit, onOpenFile: (Uri) -> Unit, onBack: () -> Unit) {
     val context = LocalContext.current
-    val snackbars = remember { SnackbarHostState() }
 
     // One launcher for each kind of file, so that which kind was asked for
     // comes back with the answer even if the process did not survive the wait.
     val exportOpen = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/zip"),
-    ) { uri -> viewModel.exportTo(context, uri, sealed = false) }
+    ) { uri -> viewModel.exportTo(uri, sealed = false) }
 
     val exportSealed = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/octet-stream"),
-    ) { uri -> viewModel.exportTo(context, uri, sealed = true) }
+    ) { uri -> viewModel.exportTo(uri, sealed = true) }
 
     val restore = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument(),
-    ) { uri -> viewModel.restoreFrom(context, uri) }
+    ) { uri -> viewModel.restoreFrom(uri, onPart = onOpenFile) }
+
+    val openSent = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument(),
+    ) { uri -> uri?.let(onOpenFile) }
 
     // octet-stream rather than a GEDCOM type of its own: file managers know
     // none, and some would add ".txt" to a name given as text.
     val exportFamily = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/octet-stream"),
-    ) { uri -> viewModel.exportFamilyTo(context, uri) }
+    ) { uri -> viewModel.exportFamilyTo(uri) }
 
     val importFamily = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument(),
-    ) { uri -> viewModel.importFamilyFrom(context, uri) }
-
-    val message = viewModel.message
-    val messageText = when {
-        message == null -> null
-        message.count > 0 -> pluralStringResource(R.plurals.people_count, message.count, message.count)
-            .let { people -> stringResource(message.text, people) }
-        else -> stringResource(message.text)
-    }
-
-    LaunchedEffect(messageText) {
-        if (messageText != null) {
-            snackbars.showSnackbar(messageText)
-            viewModel.messageShown()
-        }
-    }
+    ) { uri -> viewModel.importFamilyFrom(uri) }
 
     val activity = LocalActivity.current
     var choosingLanguage by remember { mutableStateOf(false) }
@@ -168,27 +152,22 @@ fun SettingsScreen(viewModel: SettingsViewModel, onOpenGenders: () -> Unit, onBa
         }
     }
 
+    val writing by viewModel.busy.collectAsStateWithLifecycle()
+    val busy = writing || viewModel.opening
+    var askingToGoBack by rememberSaveable { mutableStateOf(false) }
+
     Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text(stringResource(R.string.settings)) },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back))
-                    }
-                },
-            )
-        },
-        snackbarHost = { SnackbarHost(snackbars) },
+        topBar = { TitleBar(stringResource(R.string.settings), onBack = onBack) },
     ) { padding ->
         Column(modifier = Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState())) {
-            if (viewModel.busy) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+            if (busy) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+
+            SectionHeading(stringResource(R.string.settings_app), divider = false)
             Item(
                 title = stringResource(R.string.language),
                 subtitle = languageName(language),
                 onClick = { choosingLanguage = true },
             )
-            HorizontalDivider()
             val unset by viewModel.unsetGenders.collectAsStateWithLifecycle()
             Item(
                 title = stringResource(R.string.genders_title),
@@ -199,24 +178,66 @@ fun SettingsScreen(viewModel: SettingsViewModel, onOpenGenders: () -> Unit, onBa
                 },
                 onClick = onOpenGenders,
             )
-            HorizontalDivider()
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable(onClick = confirmLockChange)
-                    .padding(16.dp),
-            ) {
-                Column(modifier = Modifier.weight(1f).padding(end = 16.dp)) {
-                    Text(stringResource(R.string.lock_app), style = MaterialTheme.typography.bodyLarge)
-                    Text(
-                        text = stringResource(R.string.lock_app_hint),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                Switch(checked = lockOn, onCheckedChange = { confirmLockChange() })
+            SwitchItem(
+                title = stringResource(R.string.reminders),
+                subtitle = stringResource(R.string.reminders_hint),
+                checked = remindersOn,
+                onToggle = toggleReminders,
+            )
+
+            SectionHeading(stringResource(R.string.settings_copy))
+            val backup by viewModel.backup.collectAsStateWithLifecycle()
+            Item(
+                title = stringResource(R.string.export_backup),
+                subtitle = listOfNotNull(backup?.let { backupAge(it) }, stringResource(R.string.export_backup_hint)).joinToString("\n"),
+                enabled = !busy,
+                onClick = { askingExportPassword = true },
+            )
+            Item(
+                title = stringResource(R.string.restore_backup),
+                subtitle = stringResource(R.string.restore_backup_hint),
+                enabled = !busy,
+                // Every type: a part of a family saved from a chat has none a phone would recognise.
+                onClick = { restore.launch(arrayOf("*/*")) },
+            )
+            val before by viewModel.before.collectAsStateWithLifecycle()
+            if (before != 0L) {
+                Item(
+                    title = stringResource(R.string.go_back),
+                    subtitle = stringResource(R.string.go_back_hint, moment(before)),
+                    enabled = !busy,
+                    onClick = { askingToGoBack = true },
+                )
             }
+
+            SectionHeading(stringResource(R.string.settings_share))
+            Item(
+                title = stringResource(R.string.open_sent),
+                subtitle = stringResource(R.string.open_sent_hint),
+                enabled = !busy,
+                onClick = { openSent.launch(arrayOf("*/*")) },
+            )
+            Item(
+                title = stringResource(R.string.gedcom_export),
+                subtitle = stringResource(R.string.gedcom_export_hint),
+                enabled = !busy,
+                onClick = { exportFamily.launch(viewModel.suggestedFamilyFileName()) },
+            )
+            Item(
+                title = stringResource(R.string.gedcom_import),
+                subtitle = stringResource(R.string.gedcom_import_hint),
+                enabled = !busy,
+                // Every type: phones label a .ged file as anything from text to nothing at all.
+                onClick = { importFamily.launch(arrayOf("*/*")) },
+            )
+
+            SectionHeading(stringResource(R.string.settings_lock))
+            SwitchItem(
+                title = stringResource(R.string.lock_app),
+                subtitle = stringResource(R.string.lock_app_hint),
+                checked = lockOn,
+                onToggle = confirmLockChange,
+            )
             if (lockOn) {
                 Item(
                     title = stringResource(R.string.lock_after),
@@ -224,46 +245,28 @@ fun SettingsScreen(viewModel: SettingsViewModel, onOpenGenders: () -> Unit, onBa
                     onClick = { choosingDelay = true },
                 )
             }
-            HorizontalDivider()
-            SwitchItem(
-                title = stringResource(R.string.reminders),
-                subtitle = stringResource(R.string.reminders_hint),
-                checked = remindersOn,
-                onToggle = toggleReminders,
-            )
-            HorizontalDivider()
-            Item(
-                title = stringResource(R.string.export_backup),
-                subtitle = stringResource(R.string.export_backup_hint),
-                onClick = { if (!viewModel.busy) askingExportPassword = true },
-            )
-            HorizontalDivider()
-            Item(
-                title = stringResource(R.string.restore_backup),
-                subtitle = stringResource(R.string.restore_backup_hint),
-                onClick = { if (!viewModel.busy) restore.launch(arrayOf("application/zip", "application/octet-stream")) },
-            )
-            HorizontalDivider()
-            Item(
-                title = stringResource(R.string.gedcom_export),
-                subtitle = stringResource(R.string.gedcom_export_hint),
-                onClick = { if (!viewModel.busy) exportFamily.launch(viewModel.suggestedFamilyFileName()) },
-            )
-            HorizontalDivider()
-            Item(
-                title = stringResource(R.string.gedcom_import),
-                subtitle = stringResource(R.string.gedcom_import_hint),
-                // Every type: phones label a .ged file as anything from text to nothing at all.
-                onClick = { if (!viewModel.busy) importFamily.launch(arrayOf("*/*")) },
-            )
-            HorizontalDivider()
             Text(
                 text = stringResource(R.string.privacy_note),
-                style = MaterialTheme.typography.bodySmall,
+                style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(16.dp),
+                modifier = Modifier.padding(16.dp).navigationBarsPadding(),
             )
         }
+    }
+
+    if (askingToGoBack) {
+        AlertDialog(
+            onDismissRequest = { askingToGoBack = false },
+            title = { Text(stringResource(R.string.go_back)) },
+            text = { Text(stringResource(R.string.go_back_body)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    askingToGoBack = false
+                    viewModel.goBack()
+                }) { Text(stringResource(R.string.go_back_yes)) }
+            },
+            dismissButton = { TextButton(onClick = { askingToGoBack = false }) { Text(stringResource(R.string.cancel)) } },
+        )
     }
 
     if (choosingLanguage) {
@@ -310,9 +313,9 @@ fun SettingsScreen(viewModel: SettingsViewModel, onOpenGenders: () -> Unit, onBa
     }
 
     viewModel.askingPassword?.let { ask ->
-        RestorePasswordDialog(
+        OpenSealedDialog(
             wrong = ask.wrong,
-            onOpen = { password -> viewModel.restoreFrom(context, ask.source, password) },
+            onOpen = { password -> viewModel.restoreFrom(ask.source, password, onPart = onOpenFile) },
             onDismiss = viewModel::passwordAskDismissed,
         )
     }
@@ -377,65 +380,6 @@ private fun ExportPasswordDialog(onExport: (String?) -> Unit, onDismiss: () -> U
 }
 
 @Composable
-private fun RestorePasswordDialog(wrong: Boolean, onOpen: (String) -> Unit, onDismiss: () -> Unit) {
-    var password by remember { mutableStateOf("") }
-    var shown by rememberSaveable { mutableStateOf(false) }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.restore_password_title)) },
-        text = {
-            PasswordField(
-                value = password,
-                onValueChange = { password = it },
-                label = stringResource(R.string.field_password),
-                shown = shown,
-                onToggleShown = { shown = !shown },
-                error = if (wrong) stringResource(R.string.restore_wrong_password) else null,
-            )
-        },
-        confirmButton = {
-            TextButton(enabled = password.isNotEmpty(), onClick = { onOpen(password) }) {
-                Text(stringResource(R.string.open_backup))
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
-        },
-    )
-}
-
-@Composable
-private fun PasswordField(
-    value: String,
-    onValueChange: (String) -> Unit,
-    label: String,
-    shown: Boolean,
-    onToggleShown: () -> Unit,
-    error: String?,
-    modifier: Modifier = Modifier,
-) {
-    OutlinedTextField(
-        value = value,
-        onValueChange = onValueChange,
-        label = { Text(label) },
-        singleLine = true,
-        isError = error != null,
-        supportingText = error?.let { { Text(it) } },
-        visualTransformation = if (shown) VisualTransformation.None else PasswordVisualTransformation(),
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false),
-        trailingIcon = {
-            IconButton(onClick = onToggleShown) {
-                Icon(
-                    if (shown) Icons.Default.VisibilityOff else Icons.Default.Visibility,
-                    contentDescription = stringResource(if (shown) R.string.hide_password else R.string.show_password),
-                )
-            }
-        },
-        modifier = modifier.fillMaxWidth(),
-    )
-}
-
-@Composable
 private fun <T> Choices(
     title: String,
     choices: List<T>,
@@ -448,17 +392,17 @@ private fun <T> Choices(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = {
-            Column {
+            Column(modifier = Modifier.selectableGroup().verticalScroll(rememberScrollState())) {
                 for (choice in choices) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable { onChoose(choice) }
-                            .padding(vertical = 4.dp),
+                            .selectable(selected = choice == selected, role = Role.RadioButton) { onChoose(choice) }
+                            .heightIn(min = 52.dp),
                     ) {
                         RadioButton(selected = choice == selected, onClick = null)
-                        Text(name(choice), modifier = Modifier.padding(start = 12.dp))
+                        Text(name(choice), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(start = 12.dp))
                     }
                 }
             }
@@ -492,34 +436,38 @@ private fun SwitchItem(title: String, subtitle: String, checked: Boolean, onTogg
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onToggle)
-            .padding(16.dp),
+            .toggleable(value = checked, role = Role.Switch) { onToggle() }
+            .padding(horizontal = 16.dp, vertical = 12.dp),
     ) {
-        Column(modifier = Modifier.weight(1f).padding(end = 16.dp)) {
-            Text(title, style = MaterialTheme.typography.bodyLarge)
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        Switch(checked = checked, onCheckedChange = { onToggle() })
+        Words(title, subtitle, modifier = Modifier.weight(1f).padding(end = 16.dp))
+        Switch(checked = checked, onCheckedChange = null)
     }
 }
 
 @Composable
-private fun Item(title: String, subtitle: String, onClick: () -> Unit) {
-    Column(
+private fun Item(title: String, subtitle: String, enabled: Boolean = true, onClick: () -> Unit) {
+    Words(
+        title,
+        subtitle,
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(16.dp),
-    ) {
-        Text(title, style = MaterialTheme.typography.bodyLarge)
-        Text(
-            text = subtitle,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+    )
+}
+
+@Composable
+private fun Words(title: String, subtitle: String, modifier: Modifier) {
+    Column(modifier = modifier) {
+        Text(title, style = MaterialTheme.typography.titleMedium)
+        Text(text = subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
+
+/** A day and an hour, the way the phone itself writes them. */
+@Composable
+private fun moment(at: Long): String = DateUtils.formatDateTime(
+    LocalContext.current,
+    at,
+    DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_TIME,
+)

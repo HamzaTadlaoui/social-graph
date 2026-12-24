@@ -67,7 +67,11 @@ object GedcomDates {
                 val day = parts[0].toIntOrNull()?.takeIf { it in 1..31 }
                 val month = month(parts[1])
                 val year = year(parts[2])
-                if (day != null && month != null && year != null) FuzzyDate(year, month, day) else null
+                when {
+                    day == null || month == null || year == null -> null
+                    day > FuzzyDate.daysIn(year, month) -> FuzzyDate(year, month)
+                    else -> FuzzyDate(year, month, day)
+                }
             }
             else -> null
         } ?: return FuzzyDate.Unknown

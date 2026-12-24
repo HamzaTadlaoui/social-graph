@@ -3,6 +3,7 @@ package io.github.hamzatadlaoui.socialgraph
 import io.github.hamzatadlaoui.socialgraph.data.PersonEntity
 import io.github.hamzatadlaoui.socialgraph.model.FamilyNames
 import io.github.hamzatadlaoui.socialgraph.model.Gender
+import io.github.hamzatadlaoui.socialgraph.model.Kin
 import io.github.hamzatadlaoui.socialgraph.model.RelationshipType
 import io.github.hamzatadlaoui.socialgraph.ui.people.ParentFamilyName
 import io.github.hamzatadlaoui.socialgraph.ui.people.PersonEditViewModel
@@ -116,7 +117,7 @@ class FamilyNamesTest {
         val ahmed = PersonEntity(displayName = "Ahmed", lastName = "Tadlaoui", gender = Gender.MAN)
         val repository = FakePeopleRepository(listOf(ahmed))
         val viewModel = AddRelationshipViewModel(repository, ahmed.id)
-        viewModel.onTypeChange(RelationshipType.PARENT_OF)
+        viewModel.choose(Kin.SON)
 
         viewModel.createAndLink("Yassine Tadlaoui") {}
 

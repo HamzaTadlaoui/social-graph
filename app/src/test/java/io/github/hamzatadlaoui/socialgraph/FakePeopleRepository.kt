@@ -1,17 +1,24 @@
 package io.github.hamzatadlaoui.socialgraph
 
+import io.github.hamzatadlaoui.socialgraph.data.Contents
 import io.github.hamzatadlaoui.socialgraph.data.DocumentEntity
 import io.github.hamzatadlaoui.socialgraph.data.DocumentTagEntity
 import io.github.hamzatadlaoui.socialgraph.data.EventAttendeeEntity
 import io.github.hamzatadlaoui.socialgraph.data.EventEntity
 import io.github.hamzatadlaoui.socialgraph.data.EventPhotoEntity
 import io.github.hamzatadlaoui.socialgraph.data.FactEntity
+import io.github.hamzatadlaoui.socialgraph.data.Merge
 import io.github.hamzatadlaoui.socialgraph.data.PeopleRepository
 import io.github.hamzatadlaoui.socialgraph.data.PersonDateEntity
 import io.github.hamzatadlaoui.socialgraph.data.PersonEntity
 import io.github.hamzatadlaoui.socialgraph.data.RelationshipEntity
+import io.github.hamzatadlaoui.socialgraph.data.Ties
+import io.github.hamzatadlaoui.socialgraph.data.aboutPerson
+import io.github.hamzatadlaoui.socialgraph.data.plus
+import io.github.hamzatadlaoui.socialgraph.data.withoutPerson
 import io.github.hamzatadlaoui.socialgraph.model.Certainty
 import io.github.hamzatadlaoui.socialgraph.model.FuzzyDate
+import io.github.hamzatadlaoui.socialgraph.model.PeopleSearch
 import io.github.hamzatadlaoui.socialgraph.model.RelationshipType
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -39,7 +46,7 @@ class FakePeopleRepository(initialPeople: List<PersonEntity> = emptyList()) : Pe
     override fun people(): Flow<List<PersonEntity>> = people
 
     override fun search(term: String): Flow<List<PersonEntity>> =
-        people.map { list -> list.filter { it.fullName.contains(term, ignoreCase = true) } }
+        people.map { list -> PeopleSearch.byName(list, term) }
 
     override fun person(id: String): Flow<PersonEntity?> =
         people.map { list -> list.firstOrNull { it.id == id } }
@@ -74,8 +81,8 @@ class FakePeopleRepository(initialPeople: List<PersonEntity> = emptyList()) : Pe
         end: FuzzyDate,
         notes: String,
         certainty: Certainty,
-    ) {
-        if (fromId == toId) return
+    ): Boolean {
+        if (fromId == toId) return false
         val forward = RelationshipEntity(
             fromId = fromId,
             toId = toId,
@@ -86,7 +93,10 @@ class FakePeopleRepository(initialPeople: List<PersonEntity> = emptyList()) : Pe
             notes = notes,
             certainty = certainty,
         )
+        val said = Ties(relationships.value)
+        if (said.exactly(forward) != null || said.contradicts(forward)) return false
         relationships.value = relationships.value + forward + forward.inverse()
+        return true
     }
 
     override suspend fun unlink(relationship: RelationshipEntity) {
@@ -105,6 +115,36 @@ class FakePeopleRepository(initialPeople: List<PersonEntity> = emptyList()) : Pe
 
     override suspend fun snapshot(): Pair<List<PersonEntity>, List<RelationshipEntity>> =
         people.value to relationships.value
+
+    override suspend fun everything() = Contents(
+        people.value, relationships.value, documents.value, documentTags.value, facts.value,
+        events.value, eventAttendees.value, eventPhotos.value, personDates.value,
+    )
+
+    override suspend fun merge(file: Contents, rule: Merge.Rule, sameAs: Map<String, String>): Merge.Plan =
+        Merge.plan(everything(), file, rule, sameAs).also { putBack(it.write) }
+
+    override suspend fun putBack(rows: Contents) = replaceWith(rows + everything())
+
+    override suspend fun replaceWith(rows: Contents) {
+        people.value = rows.people
+        relationships.value = rows.relationships
+        documents.value = rows.documents
+        documentTags.value = rows.tags
+        facts.value = rows.facts
+        events.value = rows.events
+        eventAttendees.value = rows.attendees
+        eventPhotos.value = rows.eventPhotos
+        personDates.value = rows.personDates
+    }
+
+    override suspend fun fold(duplicateId: String, keptId: String) {
+        val all = everything()
+        val rest = all.withoutPerson(duplicateId)
+        val plan = Merge.plan(rest, all.aboutPerson(duplicateId), Merge.Rule.MINE_STAYS, mapOf(duplicateId to keptId))
+        replaceWith(plan.write + rest)
+        if (all.people.any { it.id == duplicateId && it.isMe }) clearMe(keptId)
+    }
 
     override suspend fun restore(people: List<PersonEntity>, relationships: List<RelationshipEntity>) {
         this.people.value = people
@@ -165,11 +205,6 @@ class FakePeopleRepository(initialPeople: List<PersonEntity> = emptyList()) : Pe
     override suspend fun documentSnapshot(): Pair<List<DocumentEntity>, List<DocumentTagEntity>> =
         documents.value to documentTags.value
 
-    override suspend fun restoreDocuments(documents: List<DocumentEntity>, tags: List<DocumentTagEntity>) {
-        this.documents.value = documents
-        this.documentTags.value = tags
-    }
-
     override fun factsOf(personId: String): Flow<List<FactEntity>> =
         facts.map { list -> list.filter { it.personId == personId } }
 
@@ -183,10 +218,6 @@ class FakePeopleRepository(initialPeople: List<PersonEntity> = emptyList()) : Pe
     }
 
     override suspend fun factSnapshot(): List<FactEntity> = facts.value
-
-    override suspend fun restoreFacts(facts: List<FactEntity>) {
-        this.facts.value = facts
-    }
 
     override fun personDates(): Flow<List<PersonDateEntity>> = personDates
 
@@ -203,10 +234,6 @@ class FakePeopleRepository(initialPeople: List<PersonEntity> = emptyList()) : Pe
     }
 
     override suspend fun personDateSnapshot(): List<PersonDateEntity> = personDates.value
-
-    override suspend fun restorePersonDates(dates: List<PersonDateEntity>) {
-        personDates.value = dates
-    }
 
     override fun events(): Flow<List<EventEntity>> = events
 
@@ -260,13 +287,4 @@ class FakePeopleRepository(initialPeople: List<PersonEntity> = emptyList()) : Pe
         Triple<List<EventEntity>, List<EventAttendeeEntity>, List<EventPhotoEntity>> =
         Triple(events.value, eventAttendees.value, eventPhotos.value)
 
-    override suspend fun restoreEvents(
-        events: List<EventEntity>,
-        attendees: List<EventAttendeeEntity>,
-        photos: List<EventPhotoEntity>,
-    ) {
-        this.events.value = events
-        this.eventAttendees.value = attendees
-        this.eventPhotos.value = photos
-    }
 }

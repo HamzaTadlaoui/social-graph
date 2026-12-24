@@ -12,37 +12,39 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Cake
+import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.LocalFlorist
 import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Star
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FloatingActionButton
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -52,7 +54,10 @@ import io.github.hamzatadlaoui.socialgraph.data.PhotoStore
 import io.github.hamzatadlaoui.socialgraph.model.Day
 import io.github.hamzatadlaoui.socialgraph.model.EventKind
 import io.github.hamzatadlaoui.socialgraph.model.OccasionKind
+import io.github.hamzatadlaoui.socialgraph.ui.AddButton
 import io.github.hamzatadlaoui.socialgraph.ui.Avatar
+import io.github.hamzatadlaoui.socialgraph.ui.SectionHeading
+import io.github.hamzatadlaoui.socialgraph.ui.TitleBar
 import io.github.hamzatadlaoui.socialgraph.ui.calendar.OccasionText
 import io.github.hamzatadlaoui.socialgraph.ui.display
 import io.github.hamzatadlaoui.socialgraph.ui.name
@@ -63,7 +68,6 @@ import io.github.hamzatadlaoui.socialgraph.ui.name
  * every event recorded, newest first. Events are still made only here, the
  * same way the document shelf is the one place a file is filed.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun EventsScreen(
     viewModel: EventsViewModel,
@@ -71,26 +75,24 @@ fun EventsScreen(
     onOpenEvent: (String) -> Unit,
     onOpenPerson: (String) -> Unit,
     onOpenTimeline: () -> Unit,
+    onOpenGaps: () -> Unit,
 ) {
     val events by viewModel.events.collectAsStateWithLifecycle()
     val upcoming by viewModel.upcoming.collectAsStateWithLifecycle()
+    val missing by viewModel.missing.collectAsStateWithLifecycle()
     val searching = viewModel.query.isNotBlank()
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = { Text(stringResource(R.string.tab_calendar)) },
-                actions = {
-                    IconButton(onClick = onOpenTimeline) {
-                        Icon(Icons.Default.History, stringResource(R.string.timeline))
-                    }
-                },
-            )
+            TitleBar(stringResource(R.string.tab_calendar)) {
+                TextButton(onClick = onOpenTimeline) {
+                    Icon(Icons.Default.History, null, modifier = Modifier.padding(end = 8.dp))
+                    Text(stringResource(R.string.the_past))
+                }
+            }
         },
         floatingActionButton = {
-            FloatingActionButton(onClick = { viewModel.createDraft { onOpenEvent(it.id) } }) {
-                Icon(Icons.Default.Add, stringResource(R.string.add_event))
-            }
+            AddButton(stringResource(R.string.add_event), Icons.Default.Add, onClick = { viewModel.createDraft { onOpenEvent(it.id) } })
         },
     ) { padding ->
         Column(modifier = Modifier.padding(padding).fillMaxSize()) {
@@ -99,16 +101,28 @@ fun EventsScreen(
                 onValueChange = viewModel::onQueryChange,
                 singleLine = true,
                 leadingIcon = { Icon(Icons.Default.Search, null) },
+                trailingIcon = {
+                    if (searching) {
+                        IconButton(onClick = { viewModel.onQueryChange("") }) {
+                            Icon(Icons.Default.Clear, stringResource(R.string.clear_search))
+                        }
+                    }
+                },
                 placeholder = { Text(stringResource(R.string.search_calendar)) },
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
             )
 
+            val ahead = upcoming ?: return@Column
             LazyColumn(modifier = Modifier.fillMaxSize()) {
-                section(R.string.calendar_coming_up)
-                if (upcoming.isEmpty()) {
+                section(R.string.calendar_coming_up) {
+                    // Part of the heading rather than a row of its own: one that turned
+                    // up above the list after it was drawn would start out of sight.
+                    if (!searching && missing.questions > 0) GapsRow(missing, onOpenGaps)
+                }
+                if (ahead.isEmpty()) {
                     note(if (searching) R.string.calendar_nothing_found else R.string.calendar_nothing)
                 } else {
-                    comingUp(upcoming, photos, onOpenEvent, onOpenPerson)
+                    comingUp(ahead, photos, onOpenEvent, onOpenPerson)
                 }
 
                 section(R.string.calendar_all_events)
@@ -121,9 +135,31 @@ fun EventsScreen(
                 }
 
                 // Room for the floating button to sit without covering the last row.
-                item(key = "end") { Spacer(Modifier.height(88.dp)) }
+                item(key = "end") { Spacer(Modifier.height(96.dp)) }
             }
         }
+    }
+}
+
+/** How much of the Calendar is missing, and the way to fill it. */
+@Composable
+private fun GapsRow(missing: EventsViewModel.Missing, onClick: () -> Unit) {
+    Column(
+        modifier = Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick).padding(horizontal = 16.dp, vertical = 8.dp),
+    ) {
+        Text(
+            text = if (missing.known < missing.of) {
+                stringResource(R.string.gaps_birthdays, missing.known.toString(), missing.of.toString())
+            } else {
+                pluralStringResource(R.plurals.gaps_left, missing.questions, missing.questions.toString())
+            },
+            style = MaterialTheme.typography.bodyLarge,
+        )
+        Text(
+            text = stringResource(R.string.gaps_fill),
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.primary,
+        )
     }
 }
 
@@ -139,9 +175,9 @@ private fun LazyListScope.comingUp(
             val months = stringArrayResource(R.array.months)
             Text(
                 text = "${months.getOrElse(month.second - 1) { "" }} ${month.first}",
-                style = MaterialTheme.typography.labelLarge,
+                style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp),
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp).semantics { heading() },
             )
         }
         items(entries, key = { it.occasion.key }) { entry ->
@@ -180,35 +216,32 @@ private fun OccasionRow(entry: CalendarEntry, photos: PhotoStore, onClick: () ->
         DayBlock(occasion.on, today)
         Faces(entry, photos)
         Column(modifier = Modifier.weight(1f)) {
-            // Who on the left, how soon on the right; what kind of day under both.
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            // Who, then what and how soon. The name has the whole width: beside
+            // "in 11 months" there was room for half of it.
+            Text(
+                text = OccasionText.title(resources, occasion) { names[it] },
+                style = MaterialTheme.typography.titleMedium,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Icon(occasion.kind.icon(occasion.eventKind), null, tint = accent, modifier = Modifier.padding(top = 2.dp).size(18.dp))
                 Text(
-                    text = OccasionText.title(resources, occasion) { names[it] },
-                    style = MaterialTheme.typography.bodyLarge,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
-                )
-                Text(
-                    text = OccasionText.whenAway(resources, occasion.daysAway),
-                    style = MaterialTheme.typography.labelMedium,
+                    // "In 265 days" is a sum, not a date - and the date is right beside it.
+                    text = listOfNotNull(
+                        OccasionText.detail(resources, occasion).ifEmpty { null },
+                        if (occasion.daysAway <= SOON) OccasionText.whenAway(resources, occasion.daysAway) else null,
+                    ).joinToString(" · "),
+                    style = MaterialTheme.typography.bodyMedium,
                     color = accent,
-                    maxLines = 1,
-                )
-            }
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                Icon(occasion.kind.icon(occasion.eventKind), null, tint = accent, modifier = Modifier.size(14.dp))
-                Text(
-                    text = OccasionText.detail(resources, occasion),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = accent,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
                 )
             }
         }
     }
 }
+
+/** Days ahead worth counting. */
+private const val SOON = 31
 
 /** The day of the month, big, over its weekday - a page off a calendar. */
 @Composable
@@ -217,11 +250,11 @@ private fun DayBlock(day: Day, today: Boolean) {
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier
-            .width(44.dp)
+            .widthIn(min = 52.dp)
             .background(
                 if (today) MaterialTheme.colorScheme.tertiaryContainer else MaterialTheme.colorScheme.surfaceVariant,
             )
-            .padding(vertical = 4.dp),
+            .padding(horizontal = 6.dp, vertical = 4.dp),
     ) {
         Text(
             text = day.day.toString(),
@@ -230,7 +263,7 @@ private fun DayBlock(day: Day, today: Boolean) {
         )
         Text(
             text = weekdays.getOrElse(day.weekday) { "" },
-            style = MaterialTheme.typography.labelSmall,
+            style = MaterialTheme.typography.labelMedium,
             color = if (today) MaterialTheme.colorScheme.onTertiaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
@@ -282,8 +315,8 @@ private fun EventRow(event: EventEntity, onClick: () -> Unit) {
         Column {
             Text(
                 text = event.displayTitle(),
-                style = MaterialTheme.typography.bodyLarge,
-                maxLines = 1,
+                style = MaterialTheme.typography.titleMedium,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
             val subtitle = listOfNotNull(
@@ -294,7 +327,7 @@ private fun EventRow(event: EventEntity, onClick: () -> Unit) {
             if (subtitle.isNotEmpty()) {
                 Text(
                     text = subtitle,
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
@@ -302,16 +335,11 @@ private fun EventRow(event: EventEntity, onClick: () -> Unit) {
     }
 }
 
-private fun LazyListScope.section(title: Int) {
+private fun LazyListScope.section(title: Int, under: @Composable () -> Unit = {}) {
     item(key = "section:$title") {
         Column {
-            HorizontalDivider()
-            Text(
-                text = stringResource(title),
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp),
-            )
+            SectionHeading(stringResource(title))
+            under()
         }
     }
 }
@@ -320,7 +348,7 @@ private fun LazyListScope.note(text: Int) {
     item(key = "note:$text") {
         Text(
             text = stringResource(text),
-            style = MaterialTheme.typography.bodyMedium,
+            style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
         )

@@ -1,5 +1,6 @@
 package io.github.hamzatadlaoui.socialgraph.graph
 
+import io.github.hamzatadlaoui.socialgraph.data.RelationshipEntity
 import io.github.hamzatadlaoui.socialgraph.model.RelationshipType
 import kotlin.math.ceil
 
@@ -132,5 +133,10 @@ class PeopleGraph(edges: List<Edge>) {
             at = edge.fromId
         }
         return path.toList()
+    }
+
+    companion object {
+        fun of(ties: List<RelationshipEntity>): PeopleGraph =
+            PeopleGraph(ties.map { Edge(it.pairId, it.fromId, it.toId, it.type) })
     }
 }

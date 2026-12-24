@@ -25,7 +25,8 @@ class DocumentStore(context: Context) {
     private val app = context.applicationContext
     private val root = File(app.filesDir, DOCUMENTS)
 
-    fun file(name: String): File = File(root, name)
+    /** Only ever a file in this folder, whatever [name] says; see [FileName]. */
+    fun file(name: String): File = File(root, FileName.plain(name))
 
     /**
      * Copies a picked file in, keeping its extension so that anything opening it
@@ -97,7 +98,12 @@ class DocumentStore(context: Context) {
         return runCatching {
             source.copyTo(File(root, name))
             PickedFile(fileName = name, originalName = source.name, mimeType = mimeType, size = file(name).length())
-        }.onFailure { Log.w(TAG, "Could not file an old event photo", it) }.getOrNull()
+        }.onFailure {
+            // Tried again at the next launch under a new name, so half a copy
+            // left behind each time would add up.
+            Log.w(TAG, "Could not file an old event photo", it)
+            delete(name)
+        }.getOrNull()
     }
 
     /** The name the picker showed the user, or the last path segment if it will not say. */

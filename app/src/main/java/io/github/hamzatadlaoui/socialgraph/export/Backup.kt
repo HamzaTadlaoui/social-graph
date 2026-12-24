@@ -1,5 +1,6 @@
 package io.github.hamzatadlaoui.socialgraph.export
 
+import io.github.hamzatadlaoui.socialgraph.data.Contents
 import io.github.hamzatadlaoui.socialgraph.data.DocumentEntity
 import io.github.hamzatadlaoui.socialgraph.data.DocumentStore
 import io.github.hamzatadlaoui.socialgraph.data.DocumentTagEntity
@@ -7,6 +8,7 @@ import io.github.hamzatadlaoui.socialgraph.data.EventAttendeeEntity
 import io.github.hamzatadlaoui.socialgraph.data.EventEntity
 import io.github.hamzatadlaoui.socialgraph.data.EventPhotoEntity
 import io.github.hamzatadlaoui.socialgraph.data.FactEntity
+import io.github.hamzatadlaoui.socialgraph.data.FileName
 import io.github.hamzatadlaoui.socialgraph.data.PersonDateEntity
 import io.github.hamzatadlaoui.socialgraph.data.PersonEntity
 import io.github.hamzatadlaoui.socialgraph.data.PhotoStore
@@ -17,7 +19,10 @@ import io.github.hamzatadlaoui.socialgraph.model.FuzzyDate
 import io.github.hamzatadlaoui.socialgraph.model.Gender
 import io.github.hamzatadlaoui.socialgraph.model.RelationshipType
 import org.json.JSONArray
+import org.json.JSONException
 import org.json.JSONObject
+import java.io.File
+import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
 import java.util.zip.ZipEntry
@@ -108,139 +113,172 @@ object Backup {
     fun eventPhotosFrom(json: JSONObject): List<EventPhotoEntity> =
         json.optJSONArray(KEY_EVENT_PHOTOS).objects().mapNotNull { eventPhotoFrom(it) }
 
+    fun toJson(rows: Contents): JSONObject = toJson(
+        rows.people, rows.relationships, rows.documents, rows.tags, rows.facts,
+        rows.events, rows.attendees, rows.eventPhotos, rows.personDates,
+    )
+
+    fun contentsFrom(json: JSONObject): Contents = Contents(
+        people = peopleFrom(json),
+        relationships = relationshipsFrom(json),
+        documents = documentsFrom(json),
+        tags = tagsFrom(json),
+        facts = factsFrom(json),
+        events = eventsFrom(json),
+        attendees = attendeesFrom(json),
+        eventPhotos = eventPhotosFrom(json),
+        personDates = personDatesFrom(json),
+    )
+
     /**
      * Writes the zip: the JSON first, then every photo any person refers to and
      * every document on the shelf. Documents are included rather than merely
      * listed, because a backup that restores to a set of dangling entries with
      * no files behind them is not a backup.
+     *
+     * Hands back how many of those files were not on the phone to be written,
+     * so that whoever asked can be told rather than left to find out later.
      */
-    fun write(
-        out: OutputStream,
-        people: List<PersonEntity>,
-        relationships: List<RelationshipEntity>,
-        photos: PhotoStore,
-        documents: List<DocumentEntity> = emptyList(),
-        tags: List<DocumentTagEntity> = emptyList(),
-        files: DocumentStore? = null,
-        facts: List<FactEntity> = emptyList(),
-        events: List<EventEntity> = emptyList(),
-        attendees: List<EventAttendeeEntity> = emptyList(),
-        eventPhotos: List<EventPhotoEntity> = emptyList(),
-        personDates: List<PersonDateEntity> = emptyList(),
-    ) {
+    fun write(out: OutputStream, rows: Contents, photos: PhotoStore, files: DocumentStore): Int =
+        write(out, rows, photo = photos::file, document = files::file)
+
+    fun write(out: OutputStream, rows: Contents, photo: (String) -> File, document: (String) -> File): Int {
+        var missing = 0
         ZipOutputStream(out.buffered()).use { zip ->
             zip.putNextEntry(ZipEntry(JSON_ENTRY))
-            zip.write(
-                toJson(people, relationships, documents, tags, facts, events, attendees, eventPhotos, personDates)
-                    .toString(2)
-                    .toByteArray(),
-            )
+            zip.write(toJson(rows).toString(2).toByteArray())
             zip.closeEntry()
 
             // Event photos live in the same PhotoStore root as a person's own
-            // photo, so they share this one zip prefix rather than needing a
-            // second one of their own.
-            val photoNames = people.map { it.photo } + eventPhotos.map { it.fileName }
-            for (name in photoNames.filter { it.isNotEmpty() }.distinct()) {
-                val file = photos.file(name).takeIf { it.isFile } ?: continue
-                zip.putNextEntry(ZipEntry(PHOTOS_ENTRY + name))
+            // photo, so they share one zip prefix rather than needing a second.
+            fun put(prefix: String, name: String, file: File) {
+                if (!FileName.isPlain(name) || !file.isFile) {
+                    missing++
+                    return
+                }
+                zip.putNextEntry(ZipEntry(prefix + name))
                 file.inputStream().use { it.copyTo(zip) }
                 zip.closeEntry()
             }
-
-            if (files != null) {
-                for (name in documents.map { it.fileName }.filter { it.isNotEmpty() }.distinct()) {
-                    val file = files.file(name).takeIf { it.isFile } ?: continue
-                    zip.putNextEntry(ZipEntry(DOCUMENTS_ENTRY + name))
-                    file.inputStream().use { it.copyTo(zip) }
-                    zip.closeEntry()
-                }
-            }
+            for (name in rows.photoFiles) put(PHOTOS_ENTRY, name, photo(name))
+            for (name in rows.documentFiles) put(DOCUMENTS_ENTRY, name, document(name))
         }
+        return missing
+    }
+
+    /** What reading a file came to. */
+    sealed interface Read {
+        /** A whole backup. */
+        data class Whole(val rows: Contents) : Read
+
+        /** Somebody's part of a graph; see [PartFile]. */
+        data class Part(val rows: Contents) : Read
+
+        /** Written by a version of the app that knows things this one does not. */
+        data object TooNew : Read
+
+        /** Not one of this app's files, or not a whole one. */
+        data object NotOurs : Read
     }
 
     /**
-     * Reads a zip back, putting the photos where they belong and handing back
-     * what the caller should write to the database.
-     */
-    fun read(input: InputStream, photos: PhotoStore, files: DocumentStore? = null): Restored =
-        read(
-            input,
-            putPhoto = { name, bytes -> photos.write(name, bytes) },
-            putDocument = if (files == null) null else { name, bytes -> files.write(name, bytes) },
-        )
-
-    /**
-     * The same, with where each file goes left to the caller - which is what
-     * lets a test restore into a temporary folder.
+     * Reads a zip through, handing each photo and document to [putPhoto] and
+     * [putDocument] as the zip's own stream for that entry - never read into
+     * memory first: a backup holding a video has to restore on a phone with
+     * less memory free than the video is big. Only the records are read whole,
+     * and those are text, up to [limits].
      *
-     * Each photo and document is handed over as the zip's own stream for
-     * that entry, never read into memory first: a backup holding a video
-     * has to restore on a phone with less memory free than the video is big.
-     * Only `backup.json` is read whole, and that is text.
+     * Where the files go is up to the caller, and it should be somewhere they
+     * can still be thrown away from: until the last entry is read there is no
+     * knowing whether the file is any good.
      */
     fun read(
         input: InputStream,
+        limits: Limits = Limits.WHOLE,
         putPhoto: (name: String, bytes: InputStream) -> Unit,
-        putDocument: ((name: String, bytes: InputStream) -> Unit)?,
-    ): Restored {
-        var json: JSONObject? = null
+        putDocument: (name: String, bytes: InputStream) -> Unit,
+    ): Read {
+        var whole: JSONObject? = null
+        var part: JSONObject? = null
+        val budget = Budget(limits.total)
 
-        ZipInputStream(input.buffered()).use { zip ->
+        val zip = ZipInputStream(input.buffered())
+        try {
             while (true) {
                 val entry = zip.nextEntry ?: break
+                val file = budget.metered(zip, limits.each)
                 when {
-                    entry.name == JSON_ENTRY -> json = runCatching {
-                        JSONObject(zip.readBytes().decodeToString())
-                    }.getOrNull()
-
+                    entry.name == JSON_ENTRY -> whole = records(budget.metered(zip, limits.records))
+                    entry.name == PartFile.ENTRY -> part = records(budget.metered(zip, limits.records))
                     entry.name.startsWith(PHOTOS_ENTRY) && !entry.isDirectory -> {
                         val name = entry.name.removePrefix(PHOTOS_ENTRY)
-                        if (safe(name)) putPhoto(name, zip)
+                        if (FileName.isPlain(name)) putPhoto(name, file)
                     }
-
                     entry.name.startsWith(DOCUMENTS_ENTRY) && !entry.isDirectory -> {
                         val name = entry.name.removePrefix(DOCUMENTS_ENTRY)
-                        if (safe(name)) putDocument?.invoke(name, zip)
+                        if (FileName.isPlain(name)) putDocument(name, file)
                     }
                 }
                 zip.closeEntry()
             }
+        } catch (e: IOException) {
+            // Whoever was putting the file away may have made something else of it.
+            throw if (budget.spent) TooBig() else e
+        } finally {
+            zip.close()
         }
 
-        val read = json ?: return Restored(emptyList(), emptyList())
-        return Restored(
-            people = peopleFrom(read),
-            relationships = relationshipsFrom(read),
-            documents = documentsFrom(read),
-            tags = tagsFrom(read),
-            facts = factsFrom(read),
-            events = eventsFrom(read),
-            attendees = attendeesFrom(read),
-            eventPhotos = eventPhotosFrom(read),
-            personDates = personDatesFrom(read),
-        )
+        whole?.let { return if (it.optInt(KEY_VERSION) > VERSION) Read.TooNew else Read.Whole(contentsFrom(it)) }
+        part?.let { return PartFile.from(it) }
+        return Read.NotOurs
     }
 
-    /**
-     * Only ever write inside the folder we meant, whatever the zip claims a file
-     * is called - a name with a separator or a parent reference in it is how an
-     * archive talks its way into somewhere else on disk.
-     */
-    private fun safe(name: String): Boolean =
-        name.isNotEmpty() && '/' !in name && '\\' !in name && !name.startsWith("..")
+    private fun records(input: InputStream): JSONObject? =
+        try {
+            JSONObject(input.readBytes().decodeToString())
+        } catch (e: JSONException) {
+            null
+        } catch (e: StackOverflowError) {
+            // Brackets nested a hundred thousand deep: nobody's family.
+            null
+        }
 
-    data class Restored(
-        val people: List<PersonEntity>,
-        val relationships: List<RelationshipEntity>,
-        val documents: List<DocumentEntity> = emptyList(),
-        val tags: List<DocumentTagEntity> = emptyList(),
-        val facts: List<FactEntity> = emptyList(),
-        val events: List<EventEntity> = emptyList(),
-        val attendees: List<EventAttendeeEntity> = emptyList(),
-        val eventPhotos: List<EventPhotoEntity> = emptyList(),
-        val personDates: List<PersonDateEntity> = emptyList(),
-    )
+    /** How much of a file is worth reading, in bytes, before deciding it is not what it says it is. */
+    data class Limits(val records: Long, val each: Long, val total: Long) {
+        companion object {
+            /** One's own backup can hold hours of video; only the text of it has to fit in memory. */
+            val WHOLE = Limits(records = 64L shl 20, each = Long.MAX_VALUE, total = Long.MAX_VALUE)
+
+            /** A part holds names and faces. */
+            val PART = Limits(records = 5L shl 20, each = 10L shl 20, total = 200L shl 20)
+        }
+    }
+
+    class TooBig : IOException("More in this file than there should be")
+
+    /** Counts what really comes out of the zip, since a zip can say anything it likes about its own sizes. */
+    private class Budget(private var left: Long) {
+        var spent = false
+            private set
+
+        fun metered(input: InputStream, most: Long): InputStream = object : InputStream() {
+            private var here = most
+
+            override fun read(): Int = input.read().also { if (it >= 0) spend(1) }
+
+            override fun read(b: ByteArray, off: Int, len: Int): Int =
+                input.read(b, off, len).also { if (it > 0) spend(it) }
+
+            private fun spend(count: Int) {
+                here -= count
+                left -= count
+                if (here < 0 || left < 0) {
+                    spent = true
+                    throw TooBig()
+                }
+            }
+        }
+    }
 
     private fun PersonEntity.toJson() = JSONObject()
         .put("id", id)
@@ -272,7 +310,7 @@ object Backup {
             arabicName = json.optString("arabicName"),
             arabicLastName = json.optString("arabicLastName"),
             nickname = json.optString("nickname"),
-            photo = json.optString("photo"),
+            photo = json.fileName("photo"),
             notes = json.optString("notes"),
             birth = FuzzyDate.parse(json.optString("birth")),
             death = FuzzyDate.parse(json.optString("death")),
@@ -330,7 +368,7 @@ object Backup {
 
     private fun documentFrom(json: JSONObject): DocumentEntity? {
         val id = json.optString("id").ifEmpty { return null }
-        val fileName = json.optString("fileName").ifEmpty { return null }
+        val fileName = json.fileName("fileName").ifEmpty { return null }
         return DocumentEntity(
             id = id,
             fileName = fileName,
@@ -457,7 +495,7 @@ object Backup {
     private fun eventPhotoFrom(json: JSONObject): EventPhotoEntity? {
         val id = json.optString("id").ifEmpty { return null }
         val eventId = json.optString("eventId").ifEmpty { return null }
-        val fileName = json.optString("fileName")
+        val fileName = json.fileName("fileName")
         val documentId = json.optString("documentId")
         // Older files only ever had a photo of its own; newer ones a document.
         if (fileName.isEmpty() && documentId.isEmpty()) return null
@@ -469,6 +507,9 @@ object Backup {
             addedAt = json.optLong("addedAt"),
         )
     }
+
+    /** A file's name as the records give it, or nothing when it is not just a name; see [FileName]. */
+    private fun JSONObject.fileName(key: String): String = optString(key).takeIf(FileName::isPlain).orEmpty()
 
     private fun JSONArray?.objects(): List<JSONObject> =
         (0 until (this?.length() ?: 0)).mapNotNull { this?.optJSONObject(it) }

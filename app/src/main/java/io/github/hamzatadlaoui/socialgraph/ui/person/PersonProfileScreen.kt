@@ -1,13 +1,19 @@
 package io.github.hamzatadlaoui.socialgraph.ui.person
 
 import android.graphics.Bitmap
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -24,101 +30,115 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items as gridItems
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Notes
 import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.filled.AccountTree
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Badge
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.EditCalendar
 import androidx.compose.material.icons.filled.Event
 import androidx.compose.material.icons.filled.Groups
+import androidx.compose.material.icons.filled.HideImage
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Hub
 import androidx.compose.material.icons.filled.LinkOff
 import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.EditCalendar
-import androidx.compose.material.icons.filled.History
-import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.sp
-import io.github.hamzatadlaoui.socialgraph.data.PersonDateEntity
-import androidx.compose.ui.text.style.TextOverflow
-import io.github.hamzatadlaoui.socialgraph.model.FuzzyDate
-import io.github.hamzatadlaoui.socialgraph.ui.calendar.FuzzyDateField
-import io.github.hamzatadlaoui.socialgraph.ui.calendar.YearlySwitch
-import io.github.hamzatadlaoui.socialgraph.ui.events.currentDay
-import io.github.hamzatadlaoui.socialgraph.ui.theme.Condensed
 import androidx.compose.material.icons.filled.PermMedia
 import androidx.compose.material.icons.filled.PersonAdd
-import androidx.compose.material.icons.filled.HideImage
 import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.PhotoLibrary
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.PickVisualMediaRequest
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.ui.res.booleanResource
-import io.github.hamzatadlaoui.socialgraph.graph.formatNasab
-import io.github.hamzatadlaoui.socialgraph.model.Gender
-import io.github.hamzatadlaoui.socialgraph.ui.PhotoFramer
-import io.github.hamzatadlaoui.socialgraph.ui.rememberCamera
-import io.github.hamzatadlaoui.socialgraph.ui.display
-import io.github.hamzatadlaoui.socialgraph.ui.events.displayTitle
-import io.github.hamzatadlaoui.socialgraph.ui.events.icon
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.InputChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.booleanResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
-import io.github.hamzatadlaoui.socialgraph.model.ageOn
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.compose.ui.graphics.Color
 import io.github.hamzatadlaoui.socialgraph.R
-import io.github.hamzatadlaoui.socialgraph.ui.familyName
-import io.github.hamzatadlaoui.socialgraph.ui.name
-import io.github.hamzatadlaoui.socialgraph.ui.firstName
 import io.github.hamzatadlaoui.socialgraph.data.DocumentEntity
 import io.github.hamzatadlaoui.socialgraph.data.DocumentStore
 import io.github.hamzatadlaoui.socialgraph.data.EventEntity
 import io.github.hamzatadlaoui.socialgraph.data.FactEntity
+import io.github.hamzatadlaoui.socialgraph.data.PersonDateEntity
 import io.github.hamzatadlaoui.socialgraph.data.PersonEntity
 import io.github.hamzatadlaoui.socialgraph.data.PhotoStore
 import io.github.hamzatadlaoui.socialgraph.graph.Kinship
+import io.github.hamzatadlaoui.socialgraph.graph.formatNasab
+import io.github.hamzatadlaoui.socialgraph.model.FuzzyDate
+import io.github.hamzatadlaoui.socialgraph.model.Gender
+import io.github.hamzatadlaoui.socialgraph.model.OccasionKind
+import io.github.hamzatadlaoui.socialgraph.model.Occasions
 import io.github.hamzatadlaoui.socialgraph.model.RelationshipType
+import io.github.hamzatadlaoui.socialgraph.model.TypedDate
+import io.github.hamzatadlaoui.socialgraph.model.ageOn
+import io.github.hamzatadlaoui.socialgraph.ui.AddButton
 import io.github.hamzatadlaoui.socialgraph.ui.Avatar
+import io.github.hamzatadlaoui.socialgraph.ui.BigButton
+import io.github.hamzatadlaoui.socialgraph.ui.FaceViewer
+import io.github.hamzatadlaoui.socialgraph.ui.PhotoFramer
+import io.github.hamzatadlaoui.socialgraph.ui.SectionHeading
+import io.github.hamzatadlaoui.socialgraph.ui.TitleBar
+import io.github.hamzatadlaoui.socialgraph.ui.calendar.FuzzyDateField
+import io.github.hamzatadlaoui.socialgraph.ui.calendar.OccasionText
+import io.github.hamzatadlaoui.socialgraph.ui.calendar.YearlySwitch
+import io.github.hamzatadlaoui.socialgraph.ui.display
 import io.github.hamzatadlaoui.socialgraph.ui.documents.FileThumb
+import io.github.hamzatadlaoui.socialgraph.ui.events.currentDay
+import io.github.hamzatadlaoui.socialgraph.ui.events.displayTitle
+import io.github.hamzatadlaoui.socialgraph.ui.events.icon
+import io.github.hamzatadlaoui.socialgraph.ui.familyName
+import io.github.hamzatadlaoui.socialgraph.ui.firstName
+import io.github.hamzatadlaoui.socialgraph.ui.name
+import io.github.hamzatadlaoui.socialgraph.ui.narrowLabelSize
+import io.github.hamzatadlaoui.socialgraph.ui.phrase
+import io.github.hamzatadlaoui.socialgraph.ui.rememberCamera
+import io.github.hamzatadlaoui.socialgraph.ui.theme.Condensed
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -131,12 +151,25 @@ import kotlinx.coroutines.withContext
  * themselves; everything else is a single fixed tab.
  */
 sealed interface ProfileTab {
-    data object PersonalInfo : ProfileTab
-    data object Relationships : ProfileTab
-    data object Events : ProfileTab
-    data class Facts(val category: String) : ProfileTab
-    data object Notes : ProfileTab
-    data object AppearsIn : ProfileTab
+    /** How the tab is remembered; a category keeps the name it was given. */
+    val key: String
+
+    data object PersonalInfo : ProfileTab { override val key = "info" }
+    data object Relationships : ProfileTab { override val key = "ties" }
+    data object Events : ProfileTab { override val key = "events" }
+    data class Facts(val category: String) : ProfileTab { override val key get() = FACTS + category }
+    data object Notes : ProfileTab { override val key = "notes" }
+    data object AppearsIn : ProfileTab { override val key = "files" }
+
+    companion object {
+        private const val FACTS = "facts:"
+
+        fun fromKey(key: String?): ProfileTab = when {
+            key == null -> Relationships
+            key.startsWith(FACTS) -> Facts(key.removePrefix(FACTS))
+            else -> listOf(PersonalInfo, Relationships, Events, Notes, AppearsIn).firstOrNull { it.key == key } ?: Relationships
+        }
+    }
 }
 
 /**
@@ -156,6 +189,9 @@ fun PersonProfileScreen(
     onOpenPerson: (String) -> Unit,
     onOpenEvent: (String) -> Unit,
     onAddEvent: () -> Unit,
+    onShowInGraph: () -> Unit,
+    onShowInTree: () -> Unit,
+    onSend: () -> Unit,
     onBack: () -> Unit,
 ) {
     val person by viewModel.person.collectAsStateWithLifecycle()
@@ -167,6 +203,7 @@ fun PersonProfileScreen(
     val taggedPhotos by viewModel.taggedPhotos.collectAsStateWithLifecycle()
     val lineage by viewModel.lineage.collectAsStateWithLifecycle()
     val dates by viewModel.dates.collectAsStateWithLifecycle()
+    val about by viewModel.about.collectAsStateWithLifecycle()
     val galleryPicker = rememberLauncherForActivityResult(
         ActivityResultContracts.PickVisualMedia(),
         viewModel::onPhotoPicked,
@@ -174,10 +211,13 @@ fun PersonProfileScreen(
     // Taken on the spot, then framed exactly like a photo from the gallery.
     val takePhoto = rememberCamera { shot -> if (shot != null) viewModel.onPhotoPicked(shot) }
     val months = stringArrayResource(R.array.months).toList()
-    var selectedTab by remember { mutableStateOf<ProfileTab>(ProfileTab.Relationships) }
+    val selectedTab = viewModel.tab
     var confirmTarget by remember { mutableStateOf<ImpliedTie?>(null) }
-    var pickingPhoto by remember { mutableStateOf(false) }
-    var addingCategory by remember { mutableStateOf(false) }
+    var pickingPhoto by rememberSaveable { mutableStateOf(false) }
+    var addingCategory by rememberSaveable { mutableStateOf(false) }
+    var lookingAtFace by rememberSaveable { mutableStateOf(false) }
+    var menu by remember { mutableStateOf(false) }
+    val header = remember { CollapsingHeader() }
 
     val customCategories = remember(facts) {
         facts.map { it.category }.distinct().filterNot { id -> FactCategory.byId(id) != null }
@@ -185,46 +225,41 @@ fun PersonProfileScreen(
 
     Scaffold(
         topBar = {
-            // No title: the name is right under the bar, big, next to the face.
-            TopAppBar(
-                title = {},
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back))
+            // The name is right under the bar, big, next to the face; it moves
+            // up here once that has been scrolled away.
+            TitleBar(title = if (header.isAway) person?.name().orEmpty() else "", onBack = onBack) {
+                TextButton(onClick = onEdit) {
+                    Icon(Icons.Default.Edit, null, modifier = Modifier.padding(end = 6.dp).size(20.dp))
+                    Text(stringResource(R.string.edit))
+                }
+                Box {
+                    IconButton(onClick = { menu = true }) {
+                        Icon(Icons.Default.MoreVert, stringResource(R.string.more_actions))
                     }
-                },
-                actions = {
-                    IconButton(onClick = onOpenTimeline) {
-                        Icon(Icons.Default.History, stringResource(R.string.timeline))
+                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                        MenuItem(R.string.send_their_family, Icons.Default.Share) { menu = false; onSend() }
+                        MenuItem(R.string.show_in_tree, Icons.Default.AccountTree) { menu = false; onShowInTree() }
+                        MenuItem(R.string.show_in_graph, Icons.Default.Hub) { menu = false; onShowInGraph() }
+                        MenuItem(R.string.timeline, Icons.Default.History) { menu = false; onOpenTimeline() }
                     }
-                    IconButton(onClick = onEdit) {
-                        Icon(Icons.Default.Edit, stringResource(R.string.edit_person))
-                    }
-                },
-            )
+                }
+            }
         },
         floatingActionButton = {
             // Only makes sense while looking at ties or events - floating it
             // over Personal info or Notes would offer an action that does
             // nothing useful there.
             when (selectedTab) {
-                ProfileTab.Relationships -> ExtendedFloatingActionButton(
-                    onClick = onAddRelationship,
-                    icon = { Icon(Icons.Default.PersonAdd, null) },
-                    text = { Text(stringResource(R.string.add_relationship)) },
-                )
-                ProfileTab.Events -> ExtendedFloatingActionButton(
-                    onClick = onAddEvent,
-                    icon = { Icon(Icons.Default.Add, null) },
-                    text = { Text(stringResource(R.string.add_event)) },
-                )
+                ProfileTab.Relationships -> AddButton(stringResource(R.string.add_family), Icons.Default.PersonAdd, onClick = onAddRelationship)
+                ProfileTab.Events -> AddButton(stringResource(R.string.add_event), Icons.Default.Add, onClick = onAddEvent)
                 else -> Unit
             }
         },
     ) { padding ->
         val subject = person ?: return@Scaffold
 
-        Column(modifier = Modifier.padding(padding).fillMaxSize()) {
+        Column(modifier = Modifier.padding(padding).fillMaxSize().nestedScroll(header.connection)) {
+            Column(modifier = Modifier.collapsing(header)) {
             Header(
                 person = subject,
                 photos = photos,
@@ -235,12 +270,15 @@ fun PersonProfileScreen(
                 onTakePhoto = takePhoto,
                 onPickTagged = if (taggedPhotos.isNotEmpty()) ({ pickingPhoto = true }) else null,
                 onRemovePhoto = if (subject.photo.isNotEmpty()) viewModel::removePhoto else null,
+                onLookAtFace = if (subject.photo.isNotEmpty()) ({ lookingAtFace = true }) else null,
             )
+            about?.takeUnless { it.isEmpty && !it.meIsKnown }?.let { AboutBlock(it, Modifier.padding(bottom = 12.dp)) }
             HorizontalDivider()
+            }
             Row(modifier = Modifier.fillMaxSize()) {
                 ProfileRail(
                     selected = selectedTab,
-                    onSelect = { selectedTab = it },
+                    onSelect = viewModel::open,
                     customCategories = customCategories,
                     onAddCategory = { addingCategory = true },
                 )
@@ -257,6 +295,7 @@ fun PersonProfileScreen(
                             implied = implied,
                             photos = photos,
                             onOpenPerson = onOpenPerson,
+                            onAdd = onAddRelationship,
                             onUnlink = viewModel::unlink,
                             onSetDates = viewModel::setTieDates,
                             onConfirmImplied = { implied2, label ->
@@ -286,7 +325,7 @@ fun PersonProfileScreen(
                                 onDeleteFact = viewModel::deleteFact,
                             )
                         }
-                        ProfileTab.Notes -> NotesTab(subject.notes)
+                        ProfileTab.Notes -> NotesTab(subject.notes, onEdit)
                         ProfileTab.AppearsIn -> AppearsInTab(documents, files, onOpenDocument)
                     }
                 }
@@ -299,11 +338,11 @@ fun PersonProfileScreen(
         // outright rather than recording on the first tap.
         confirmTarget?.let { target ->
             val question = when (target.kinship) {
-                Kinship.PARTNERS_CHILD -> stringResource(R.string.confirm_partners_child, target.other.firstName())
+                Kinship.PARTNERS_CHILD -> phrase(R.string.confirm_partners_child, target.other.firstName(), subject.firstName())
                 Kinship.PARENTS_PARTNER, Kinship.SIBLINGS_PARENT ->
-                    stringResource(R.string.confirm_parents_partner, target.other.firstName())
+                    phrase(R.string.confirm_parents_partner, target.other.firstName(), subject.firstName())
                 Kinship.SIBLING, Kinship.HALF_SIBLING ->
-                    stringResource(R.string.confirm_sibling, target.other.firstName())
+                    phrase(R.string.confirm_sibling, target.other.firstName(), subject.firstName())
                 else -> ""
             }
             val label = stringResource(target.label)
@@ -333,6 +372,10 @@ fun PersonProfileScreen(
             )
         }
 
+        if (lookingAtFace) {
+            FaceViewer(subject.name(), subject.photo, photos, onDismiss = { lookingAtFace = false })
+        }
+
         if (pickingPhoto) {
             TaggedPhotoPicker(
                 photos = taggedPhotos,
@@ -346,8 +389,8 @@ fun PersonProfileScreen(
         }
 
         if (addingCategory) {
-            var categoryName by remember { mutableStateOf("") }
-            var factText by remember { mutableStateOf("") }
+            var categoryName by rememberSaveable { mutableStateOf("") }
+            var factText by rememberSaveable { mutableStateOf("") }
             AlertDialog(
                 onDismissRequest = { addingCategory = false },
                 title = { Text(stringResource(R.string.new_category)) },
@@ -371,7 +414,7 @@ fun PersonProfileScreen(
                     TextButton(
                         onClick = {
                             viewModel.addFact(categoryName, factText)
-                            selectedTab = ProfileTab.Facts(categoryName.trim())
+                            viewModel.open(ProfileTab.Facts(categoryName.trim()))
                             addingCategory = false
                         },
                         enabled = categoryName.isNotBlank() && factText.isNotBlank(),
@@ -395,10 +438,10 @@ private fun ProfileRail(
 ) {
     Column(
         modifier = Modifier
-            .width(72.dp)
+            .width(88.dp)
             .fillMaxHeight()
             .verticalScroll(rememberScrollState())
-            .padding(vertical = 4.dp),
+            .selectableGroup(),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         CategoryTab(
@@ -435,9 +478,6 @@ private fun ProfileRail(
                 onClick = { onSelect(ProfileTab.Facts(category)) },
             )
         }
-        IconButton(onClick = onAddCategory) {
-            Icon(Icons.Default.Add, stringResource(R.string.new_category))
-        }
         CategoryTab(
             icon = Icons.AutoMirrored.Filled.Notes,
             label = stringResource(R.string.field_notes),
@@ -449,6 +489,13 @@ private fun ProfileRail(
             label = stringResource(R.string.appears_in),
             selected = selected == ProfileTab.AppearsIn,
             onClick = { onSelect(ProfileTab.AppearsIn) },
+        )
+        // Last, on its own: it makes a new section rather than being one.
+        CategoryTab(
+            icon = Icons.Default.Add,
+            label = stringResource(R.string.add_section),
+            selected = null,
+            onClick = onAddCategory,
         )
     }
 }
@@ -471,6 +518,7 @@ private fun Header(
     onTakePhoto: () -> Unit,
     onPickTagged: (() -> Unit)?,
     onRemovePhoto: (() -> Unit)?,
+    onLookAtFace: (() -> Unit)?,
 ) {
     var choosing by remember { mutableStateOf(false) }
     Row(
@@ -479,20 +527,24 @@ private fun Header(
         modifier = Modifier.fillMaxWidth().padding(16.dp),
     ) {
         Box {
-            Box(modifier = Modifier.clickable { choosing = true }) {
-                Avatar(person.name(), person.photo, photos, size = 88.dp)
+            // Tapping a face is how one looks at it; changing it is the camera's job.
+            val does = stringResource(if (onLookAtFace != null) R.string.see_photo else R.string.change_photo)
+            Box(
+                modifier = Modifier.semantics { contentDescription = does }.clickable(role = Role.Button) { if (onLookAtFace != null) onLookAtFace() else choosing = true },
+            ) {
+                Avatar(person.name(), person.photo, photos, size = 104.dp)
             }
             Surface(
                 color = MaterialTheme.colorScheme.primary,
                 shape = CircleShape,
-                modifier = Modifier.align(Alignment.BottomEnd).size(28.dp),
+                modifier = Modifier.align(Alignment.BottomEnd).size(40.dp),
             ) {
-                IconButton(onClick = { choosing = true }, modifier = Modifier.size(28.dp)) {
+                IconButton(onClick = { choosing = true }, modifier = Modifier.size(40.dp)) {
                     Icon(
                         imageVector = Icons.Default.PhotoCamera,
                         contentDescription = stringResource(R.string.change_photo),
                         tint = MaterialTheme.colorScheme.onPrimary,
-                        modifier = Modifier.size(16.dp),
+                        modifier = Modifier.size(20.dp),
                     )
                 }
             }
@@ -536,7 +588,7 @@ private fun Header(
             }
         }
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(person.name(), style = MaterialTheme.typography.headlineSmall)
+            Text(person.name(), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.semantics { heading() })
             val life = lifeLine(person)
             if (life.isNotEmpty()) {
                 Text(
@@ -545,6 +597,7 @@ private fun Header(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
+            NextBirthday(person)
             val nasab = if (booleanResource(R.bool.show_nasab)) {
                 formatNasab(
                     name = person.firstName(),
@@ -568,6 +621,34 @@ private fun Header(
     }
 }
 
+/** "Birthday in 11 days", once it is near enough to be worth knowing about. */
+@Composable
+private fun NextBirthday(person: PersonEntity) {
+    val today = currentDay()
+    val next = remember(person, today) {
+        Occasions.upcoming(listOf(person), emptyList(), emptyList(), emptyList(), today, within = SOON)
+            .firstOrNull { it.kind == OccasionKind.BIRTHDAY }
+    } ?: return
+    Text(
+        text = stringResource(R.string.next_birthday, OccasionText.whenAway(LocalResources.current, next.daysAway).lowercase()),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.tertiary,
+    )
+}
+
+/** Two months: long enough to find a present, short enough to mean something. */
+private const val SOON = 60
+
+@Composable
+private fun MenuItem(label: Int, icon: ImageVector, onClick: () -> Unit) {
+    DropdownMenuItem(
+        text = { Text(stringResource(label)) },
+        leadingIcon = { Icon(icon, null) },
+        onClick = onClick,
+        modifier = Modifier.heightIn(min = 56.dp),
+    )
+}
+
 /**
  * A person's identity, read-only - name through occupation. Editing stays
  * where every other field on this person is already edited: the pencil in
@@ -582,8 +663,9 @@ private fun PersonalInfoTab(
 ) {
     // Only what is known: a page of "Not set" says nothing and pushes what
     // is known out of sight. The pencil above is where the rest is added.
-    var editing by remember { mutableStateOf<PersonDateEntity?>(null) }
-    var adding by remember { mutableStateOf(false) }
+    var editingId by rememberSaveable { mutableStateOf<String?>(null) }
+    val editing = dates.firstOrNull { it.id == editingId }
+    var adding by rememberSaveable { mutableStateOf(false) }
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -604,7 +686,7 @@ private fun PersonalInfoTab(
         if (nothingMore) {
             Text(
                 text = stringResource(R.string.personal_info_empty),
-                style = MaterialTheme.typography.bodySmall,
+                style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(vertical = 8.dp),
             )
@@ -614,12 +696,12 @@ private fun PersonalInfoTab(
             text = stringResource(R.string.person_dates_title),
             style = MaterialTheme.typography.titleSmall,
             color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.padding(top = 16.dp, bottom = 4.dp),
+            modifier = Modifier.padding(top = 16.dp, bottom = 4.dp).semantics { heading() },
         )
         for (date in dates) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.fillMaxWidth().clickable { editing = date }.padding(vertical = 6.dp),
+                modifier = Modifier.fillMaxWidth().clickable { editingId = date.id }.padding(vertical = 6.dp),
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(date.label, style = MaterialTheme.typography.bodyLarge)
@@ -628,12 +710,12 @@ private fun PersonalInfoTab(
                             date.date.display(),
                             if (date.yearly) stringResource(R.string.occasion_every_year) else null,
                         ).joinToString(" · "),
-                        style = MaterialTheme.typography.bodySmall,
+                        style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                IconButton(onClick = { onDeleteDate(date.id) }, modifier = Modifier.size(36.dp)) {
-                    Icon(Icons.Default.Close, stringResource(R.string.delete_person_date), modifier = Modifier.size(18.dp))
+                IconButton(onClick = { onDeleteDate(date.id) }) {
+                    Icon(Icons.Default.Close, stringResource(R.string.delete_person_date), modifier = Modifier.size(20.dp))
                 }
             }
         }
@@ -649,11 +731,11 @@ private fun PersonalInfoTab(
             onSave = { label, date, yearly ->
                 onSaveDate(editing?.id, label, date, yearly)
                 adding = false
-                editing = null
+                editingId = null
             },
             onDismiss = {
                 adding = false
-                editing = null
+                editingId = null
             },
         )
     }
@@ -666,9 +748,9 @@ private fun PersonDateDialog(
     onSave: (label: String, date: String, yearly: Boolean) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    var label by remember { mutableStateOf(initial?.label.orEmpty()) }
-    var date by remember { mutableStateOf(initial?.date?.store().orEmpty()) }
-    var yearly by remember { mutableStateOf(initial?.yearly ?: true) }
+    var label by rememberSaveable { mutableStateOf(initial?.label.orEmpty()) }
+    var date by rememberSaveable { mutableStateOf(initial?.date?.typed().orEmpty()) }
+    var yearly by rememberSaveable { mutableStateOf(initial?.yearly ?: true) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(if (initial == null) R.string.add_person_date else R.string.edit_person_date)) },
@@ -689,7 +771,7 @@ private fun PersonDateDialog(
         confirmButton = {
             TextButton(
                 onClick = { onSave(label, date, yearly) },
-                enabled = label.isNotBlank() && FuzzyDate.parse(date).isKnown,
+                enabled = label.isNotBlank() && TypedDate.read(date).dateOrUnknown.isKnown,
             ) { Text(stringResource(R.string.save)) }
         },
         dismissButton = {
@@ -737,19 +819,20 @@ private fun RelationshipsTab(
     implied: List<ImpliedTie>,
     photos: PhotoStore,
     onOpenPerson: (String) -> Unit,
+    onAdd: () -> Unit,
     onUnlink: (Tie) -> Unit,
     onSetDates: (Tie, start: String, end: String) -> Unit,
     onConfirmImplied: (ImpliedTie, String) -> Unit,
 ) {
-    var dating by remember { mutableStateOf<Tie?>(null) }
-    dating?.let { tie ->
+    var datingId by rememberSaveable { mutableStateOf<String?>(null) }
+    ties.firstOrNull { it.relationship.id == datingId }?.let { tie ->
         TieDatesDialog(
             tie = tie,
             onSave = { start, end ->
                 onSetDates(tie, start, end)
-                dating = null
+                datingId = null
             },
-            onDismiss = { dating = null },
+            onDismiss = { datingId = null },
         )
     }
     LazyColumn(modifier = Modifier.fillMaxSize()) {
@@ -767,7 +850,7 @@ private fun RelationshipsTab(
                     photos = photos,
                     onOpen = { onOpenPerson(tie.other.id) },
                     onUnlink = { onUnlink(tie) },
-                    onSetDates = { dating = tie },
+                    onSetDates = { datingId = tie.relationship.id },
                 )
             }
         }
@@ -780,6 +863,7 @@ private fun RelationshipsTab(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(16.dp),
                 )
+                BigButton(stringResource(R.string.add_family), onAdd, Modifier.padding(horizontal = 16.dp), icon = Icons.Default.PersonAdd)
             }
         }
 
@@ -800,15 +884,15 @@ private fun RelationshipsTab(
                         .clickable { onOpenPerson(tie.other.id) }
                         .padding(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
                 ) {
-                    Avatar(tie.other.firstName(), tie.other.photo, photos, size = 40.dp)
+                    Avatar(tie.other.name(), tie.other.photo, photos, size = 44.dp)
                     Column(modifier = Modifier.weight(1f)) {
-                        Text(tie.other.name(), style = MaterialTheme.typography.bodyLarge)
+                        Text(tie.other.name(), style = MaterialTheme.typography.titleMedium)
                         Text(
                             text = listOfNotNull(
                                 kinshipLabel,
-                                tie.throughName?.let { stringResource(R.string.implied_through, it) },
+                                tie.through?.let { stringResource(R.string.implied_through, it.firstName()) },
                             ).joinToString(" · "),
-                            style = MaterialTheme.typography.bodySmall,
+                            style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
@@ -825,7 +909,7 @@ private fun RelationshipsTab(
 }
 
 @Composable
-private fun NotesTab(notes: String) {
+private fun NotesTab(notes: String, onEdit: () -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -837,6 +921,10 @@ private fun NotesTab(notes: String) {
             style = MaterialTheme.typography.bodyMedium,
             color = if (notes.isBlank()) MaterialTheme.colorScheme.onSurfaceVariant else Color.Unspecified,
         )
+        TextButton(onClick = onEdit, modifier = Modifier.heightIn(min = 48.dp)) {
+            Icon(Icons.Default.Edit, null, modifier = Modifier.padding(end = 8.dp).size(18.dp))
+            Text(stringResource(R.string.write_notes))
+        }
     }
 }
 
@@ -866,7 +954,7 @@ private fun EventsTab(events: List<EventEntity>, months: List<String>, onOpenEve
                 Column {
                     Text(
                         text = event.displayTitle(),
-                        style = MaterialTheme.typography.bodyLarge,
+                        style = MaterialTheme.typography.titleMedium,
                     )
                     val subtitle = listOfNotNull(
                         event.date.takeIf { it.isKnown }?.display(),
@@ -875,7 +963,7 @@ private fun EventsTab(events: List<EventEntity>, months: List<String>, onOpenEve
                     if (subtitle.isNotEmpty()) {
                         Text(
                             text = subtitle,
-                            style = MaterialTheme.typography.bodySmall,
+                            style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
@@ -913,7 +1001,7 @@ private fun AppearsInTab(
                 FileThumb(document.fileName, document.mimeType, files, size = 40.dp)
                 Text(
                     text = document.label.ifBlank { stringResource(R.string.untitled_document) },
-                    style = MaterialTheme.typography.bodyLarge,
+                    style = MaterialTheme.typography.titleMedium,
                 )
             }
         }
@@ -921,17 +1009,8 @@ private fun AppearsInTab(
 }
 
 @Composable
-private fun SectionTitle(title: String, count: Int? = null) {
-    Column {
-        HorizontalDivider()
-        Text(
-            text = if (count == null) title else "$title ($count)",
-            style = MaterialTheme.typography.titleSmall,
-            color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp),
-        )
-    }
-}
+private fun SectionTitle(title: String, count: Int? = null) =
+    SectionHeading(if (count == null || count == 1) title else "$title ($count)")
 
 /**
  * One tie: the person at the other end, and what is known of it - its own
@@ -956,9 +1035,9 @@ private fun TieRow(
             .combinedClickable(onClick = onOpen, onLongClick = { menu = true })
             .padding(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
     ) {
-        Avatar(tie.other.name(), tie.other.photo, photos, size = 40.dp)
+        Avatar(tie.other.name(), tie.other.photo, photos, size = 44.dp)
         Column(modifier = Modifier.weight(1f)) {
-            Text(tie.other.name(), style = MaterialTheme.typography.bodyLarge)
+            Text(tie.other.name(), style = MaterialTheme.typography.titleMedium)
             val relationship = tie.relationship
             val details = listOfNotNull(
                 relationship.customLabel.takeIf { relationship.type == RelationshipType.CUSTOM && it.isNotBlank() },
@@ -968,7 +1047,7 @@ private fun TieRow(
             if (details.isNotEmpty()) {
                 Text(
                     text = details,
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
@@ -1006,8 +1085,8 @@ private fun TieRow(
 /** When a tie began - the wedding, the engagement, the first day as friends - and when it ended, if it has. */
 @Composable
 private fun TieDatesDialog(tie: Tie, onSave: (start: String, end: String) -> Unit, onDismiss: () -> Unit) {
-    var start by remember { mutableStateOf(tie.relationship.start.store()) }
-    var end by remember { mutableStateOf(tie.relationship.end.store()) }
+    var start by rememberSaveable { mutableStateOf(tie.relationship.start.typed()) }
+    var end by rememberSaveable { mutableStateOf(tie.relationship.end.typed()) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.tie_dates_title, tie.other.firstName())) },
@@ -1017,7 +1096,7 @@ private fun TieDatesDialog(tie: Tie, onSave: (start: String, end: String) -> Uni
                 FuzzyDateField(value = end, onChange = { end = it }, label = stringResource(R.string.field_until))
                 Text(
                     text = stringResource(R.string.tie_dates_hint),
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
@@ -1039,9 +1118,9 @@ private fun FactsTabContent(
     onAddFact: (category: String, text: String) -> Unit,
     onDeleteFact: (id: String) -> Unit,
 ) {
-    var draft by remember(category) { mutableStateOf("") }
+    var draft by rememberSaveable(category) { mutableStateOf("") }
 
-    Column(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 8.dp)) {
+    Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp)) {
         for (fact in facts) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -1052,11 +1131,11 @@ private fun FactsTabContent(
                     style = MaterialTheme.typography.bodyMedium,
                     modifier = Modifier.weight(1f),
                 )
-                IconButton(onClick = { onDeleteFact(fact.id) }, modifier = Modifier.size(32.dp)) {
+                IconButton(onClick = { onDeleteFact(fact.id) }) {
                     Icon(
                         imageVector = Icons.Default.Close,
                         contentDescription = stringResource(R.string.delete_fact),
-                        modifier = Modifier.size(16.dp),
+                        modifier = Modifier.size(20.dp),
                     )
                 }
             }
@@ -1095,26 +1174,23 @@ private fun PersonalityTabContent(
     onAddFact: (text: String) -> Unit,
     onDeleteFact: (id: String) -> Unit,
 ) {
-    var draft by remember { mutableStateOf("") }
+    var draft by rememberSaveable { mutableStateOf("") }
 
-    Column(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 8.dp)) {
+    Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp)) {
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             for (fact in facts) {
-                InputChip(
-                    selected = false,
-                    onClick = { onDeleteFact(fact.id) },
-                    label = { Text(fact.text) },
-                    trailingIcon = {
-                        Icon(
-                            imageVector = Icons.Default.Close,
-                            contentDescription = stringResource(R.string.delete_fact),
-                            modifier = Modifier.size(18.dp),
-                        )
-                    },
-                )
+                // Only the cross takes it away; the word itself used to as well.
+                Surface(color = MaterialTheme.colorScheme.surfaceVariant) {
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 12.dp)) {
+                        Text(fact.text, style = MaterialTheme.typography.bodyMedium)
+                        IconButton(onClick = { onDeleteFact(fact.id) }) {
+                            Icon(Icons.Default.Close, stringResource(R.string.delete_fact), modifier = Modifier.size(20.dp))
+                        }
+                    }
+                }
             }
         }
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 12.dp)) {
@@ -1141,30 +1217,41 @@ private fun PersonalityTabContent(
 /**
  * One entry in the rail: its icon, and its name under it in the narrow
  * heading face, so the rail reads as a list of sections rather than a row
- * of symbols to learn.
+ * of symbols to learn. The open one has a bar beside it as well as a colour.
+ * [selected] is null for one that does something instead of being somewhere.
  */
 @Composable
-private fun CategoryTab(icon: ImageVector, label: String, selected: Boolean, onClick: () -> Unit) {
-    val tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
+private fun CategoryTab(icon: ImageVector, label: String, selected: Boolean?, onClick: () -> Unit) {
+    val tint = if (selected == true) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+    val touch = if (selected == null) {
+        Modifier.clickable(role = Role.Button, onClick = onClick)
+    } else {
+        Modifier.selectable(selected = selected, role = Role.Tab, onClick = onClick)
+    }
+    Row(
         modifier = Modifier
             .fillMaxWidth()
-            .background(if (selected) MaterialTheme.colorScheme.surfaceVariant else Color.Transparent)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 2.dp, vertical = 6.dp),
+            .height(IntrinsicSize.Min)
+            .background(if (selected == true) MaterialTheme.colorScheme.surfaceVariant else Color.Transparent)
+            .then(touch),
     ) {
-        Icon(imageVector = icon, contentDescription = null, tint = tint, modifier = Modifier.size(22.dp))
-        Text(
-            text = label,
-            color = tint,
-            fontFamily = Condensed,
-            fontSize = 11.sp,
-            lineHeight = 12.sp,
-            textAlign = TextAlign.Center,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-        )
+        Box(Modifier.width(4.dp).fillMaxHeight().background(if (selected == true) MaterialTheme.colorScheme.primary else Color.Transparent))
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+            modifier = Modifier.weight(1f).heightIn(min = 60.dp).padding(horizontal = 2.dp, vertical = 8.dp),
+        ) {
+            Icon(imageVector = icon, contentDescription = null, tint = tint, modifier = Modifier.size(24.dp))
+            Text(
+                text = label,
+                color = tint,
+                fontFamily = Condensed,
+                fontWeight = if (selected == true) FontWeight.SemiBold else FontWeight.Medium,
+                fontSize = narrowLabelSize(14f),
+                lineHeight = narrowLabelSize(16f),
+                textAlign = TextAlign.Center,
+            )
+        }
     }
 }
 
@@ -1229,12 +1316,12 @@ private fun TaggedPhotoThumb(taggedPhoto: TaggedPhoto, files: DocumentStore, onC
             .size(96.dp)
             .clip(MaterialTheme.shapes.small)
             .background(MaterialTheme.colorScheme.surfaceVariant)
-            .clickable(onClick = onClick),
+            .clickable(onClickLabel = stringResource(R.string.use_as_photo), role = Role.Button, onClick = onClick),
     ) {
         bitmap?.let { image ->
             Image(
                 bitmap = image.asImageBitmap(),
-                contentDescription = null,
+                contentDescription = taggedPhoto.document.label,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize(),
             )

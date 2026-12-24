@@ -2,8 +2,8 @@ package io.github.hamzatadlaoui.socialgraph
 
 import io.github.hamzatadlaoui.socialgraph.data.PersonEntity
 import io.github.hamzatadlaoui.socialgraph.model.Gender
+import io.github.hamzatadlaoui.socialgraph.model.Kin
 import io.github.hamzatadlaoui.socialgraph.model.RelationshipType
-import io.github.hamzatadlaoui.socialgraph.model.TieCategory
 import io.github.hamzatadlaoui.socialgraph.ui.person.AddRelationshipViewModel
 import io.github.hamzatadlaoui.socialgraph.ui.person.FollowUpKind
 import kotlinx.coroutines.Dispatchers
@@ -41,7 +41,7 @@ class AddRelationshipViewModelTest {
         repository.link(alex.id, sam.id, RelationshipType.PARTNER_OF)
 
         val viewModel = AddRelationshipViewModel(repository, alex.id)
-        viewModel.onTypeChange(RelationshipType.PARENT_OF)
+        viewModel.choose(Kin.SON)
 
         var done = false
         viewModel.createAndLink("Robin") { done = true }
@@ -63,7 +63,7 @@ class AddRelationshipViewModelTest {
         repository.link(sam.id, robin.id, RelationshipType.PARENT_OF)
 
         val viewModel = AddRelationshipViewModel(repository, alex.id)
-        viewModel.onTypeChange(RelationshipType.PARENT_OF)
+        viewModel.choose(Kin.SON)
 
         var done = false
         viewModel.linkTo(robin.id) { done = true }
@@ -82,7 +82,7 @@ class AddRelationshipViewModelTest {
         repository.link(alex.id, childB.id, RelationshipType.PARENT_OF)
 
         val viewModel = AddRelationshipViewModel(repository, alex.id)
-        viewModel.onTypeChange(RelationshipType.PARTNER_OF)
+        viewModel.choose(Kin.PARTNER)
 
         var done = false
         viewModel.createAndLink("Sam") { done = true }
@@ -106,7 +106,7 @@ class AddRelationshipViewModelTest {
         repository.link(david.id, alex.id, RelationshipType.PARENT_OF)
 
         val viewModel = AddRelationshipViewModel(repository, alex.id)
-        viewModel.onTypeChange(RelationshipType.SIBLING_OF)
+        viewModel.choose(Kin.SISTER)
 
         var done = false
         viewModel.createAndLink("Sam") { done = true }
@@ -124,7 +124,7 @@ class AddRelationshipViewModelTest {
         val repository = FakePeopleRepository(listOf(alex))
 
         val viewModel = AddRelationshipViewModel(repository, alex.id)
-        viewModel.onTypeChange(RelationshipType.FRIEND_OF)
+        viewModel.choose(Kin.FRIEND)
 
         var done = false
         viewModel.createAndLink("Sam") { done = true }
@@ -134,58 +134,88 @@ class AddRelationshipViewModelTest {
     }
 
     @Test
-    fun `a category keeps the precise kind while it still fits, and starts from its default when not`() {
-        val viewModel = AddRelationshipViewModel(FakePeopleRepository(), "anyone")
-        viewModel.onTypeChange(RelationshipType.TWIN_OF)
+    fun `adding a father records him as the parent, and as a man`() = runTest {
+        val karim = PersonEntity(displayName = "Karim", lastName = "Alami", gender = Gender.MAN)
+        val repository = FakePeopleRepository(listOf(karim))
 
-        viewModel.onCategoryChange(TieCategory.SIBLING)
-        assertEquals(RelationshipType.TWIN_OF, viewModel.type)
+        val viewModel = AddRelationshipViewModel(repository, karim.id)
+        viewModel.choose(Kin.FATHER)
+        viewModel.createAndLink("Mourad") {}
 
-        viewModel.onCategoryChange(TieCategory.PARTNER)
-        assertEquals(RelationshipType.SPOUSE_OF, viewModel.type)
-        assertEquals(TieCategory.PARTNER, viewModel.category)
+        val mourad = repository.people().first().single { it.id != karim.id }
+        assertEquals(Gender.MAN, mourad.gender)
+        assertEquals("Alami", mourad.lastName)
+        val tie = repository.relationshipsOf(mourad.id).first().single()
+        assertEquals(RelationshipType.PARENT_OF, tie.type)
+        assertEquals(karim.id, tie.toId)
     }
 
     @Test
-    fun `saying father here records the subject as a man along with the tie`() = runTest {
+    fun `linking someone already here as a mother says she is a woman, and never overwrites what was said`() = runTest {
         val alex = PersonEntity(displayName = "Alex")
         val robin = PersonEntity(displayName = "Robin")
-        val repository = FakePeopleRepository(listOf(alex, robin))
+        val sam = PersonEntity(displayName = "Sam", gender = Gender.MAN)
+        val repository = FakePeopleRepository(listOf(alex, robin, sam))
 
         val viewModel = AddRelationshipViewModel(repository, alex.id)
-        viewModel.onTypeChange(RelationshipType.PARENT_OF)
-        viewModel.onSubjectGenderChange(Gender.MAN)
-        assertEquals(Gender.MAN, viewModel.withPendingGender(alex)?.gender)
+        viewModel.choose(Kin.MOTHER)
         viewModel.linkTo(robin.id) {}
+        assertEquals(Gender.WOMAN, repository.find(robin.id)?.gender)
 
-        assertEquals(Gender.MAN, repository.find(alex.id)?.gender)
+        viewModel.choose(Kin.SISTER)
+        viewModel.linkTo(sam.id) {}
+        assertEquals(Gender.MAN, repository.find(sam.id)?.gender)
     }
 
     @Test
-    fun `a gender already recorded is never overwritten from this screen`() = runTest {
-        val alex = PersonEntity(displayName = "Alex", gender = Gender.WOMAN)
-        val robin = PersonEntity(displayName = "Robin")
-        val repository = FakePeopleRepository(listOf(alex, robin))
-
+    fun `the screen stays open for the next one, back at the question of who`() = runTest {
+        val alex = PersonEntity(displayName = "Alex")
+        val repository = FakePeopleRepository(listOf(alex))
         val viewModel = AddRelationshipViewModel(repository, alex.id)
-        viewModel.onSubjectGenderChange(Gender.MAN)
-        assertEquals(Gender.WOMAN, viewModel.withPendingGender(alex)?.gender)
-        viewModel.linkTo(robin.id) {}
 
-        assertEquals(Gender.WOMAN, repository.find(alex.id)?.gender)
+        for (name in listOf("Sami", "Omar")) {
+            viewModel.choose(Kin.BROTHER)
+            viewModel.onQueryChange(name)
+            viewModel.createAndLink(name) {}
+            assertNull(viewModel.kin)
+            assertEquals("", viewModel.query.value)
+        }
+        assertEquals(listOf("Sami", "Omar"), viewModel.already.first { it.isNotEmpty() }[Kin.BROTHER]?.map { it.displayName })
     }
 
     @Test
-    fun `tapping the same gender again takes it back`() {
-        val viewModel = AddRelationshipViewModel(FakePeopleRepository(), "anyone")
+    fun `a second quick tap answers the question on screen and not the next one`() = runTest {
+        val alex = PersonEntity(displayName = "Alex")
+        val childA = PersonEntity(displayName = "Childa")
+        val childB = PersonEntity(displayName = "Childb")
+        val repository = FakePeopleRepository(listOf(alex, childA, childB))
+        repository.link(alex.id, childA.id, RelationshipType.PARENT_OF)
+        repository.link(alex.id, childB.id, RelationshipType.PARENT_OF)
+        val viewModel = AddRelationshipViewModel(repository, alex.id)
+        viewModel.choose(Kin.WIFE)
+        viewModel.createAndLink("Sam") {}
 
-        viewModel.onSubjectGenderChange(Gender.WOMAN)
-        viewModel.onSubjectGenderChange(Gender.WOMAN)
-        assertNull(viewModel.subjectGender)
+        val first = viewModel.pendingPrompts.value.first()
+        viewModel.confirmPrompt(first)
+        viewModel.confirmPrompt(first)
 
-        viewModel.onNewPersonGenderChange(Gender.MAN)
-        viewModel.onNewPersonGenderChange(Gender.MAN)
-        assertEquals(Gender.UNKNOWN, viewModel.newPersonGender)
+        assertEquals(1, viewModel.pendingPrompts.value.size)
+        assertEquals(1, repository.relationshipsOf(childA.id).first().count { it.toId == first.fromId })
+    }
+
+    @Test
+    fun `nobody is made their own grandfather, and nothing is written twice`() = runTest {
+        val (a, b, c) = listOf("A", "B", "C").map { PersonEntity(id = it, displayName = it) }
+        val repository = FakePeopleRepository(listOf(a, b, c))
+        repository.link("A", "B", RelationshipType.PARENT_OF)
+        repository.link("B", "C", RelationshipType.PARENT_OF)
+
+        val viewModel = AddRelationshipViewModel(repository, "C")
+        viewModel.choose(Kin.SON)
+        viewModel.linkTo("A") {}
+
+        assertEquals(4, repository.allRelationships().first().size)
+        assertEquals(false, repository.link("A", "B", RelationshipType.PARENT_OF))
     }
 
     @Test
@@ -194,8 +224,7 @@ class AddRelationshipViewModelTest {
         val repository = FakePeopleRepository(listOf(father))
 
         val viewModel = AddRelationshipViewModel(repository, father.id)
-        viewModel.onTypeChange(RelationshipType.PARENT_OF)
-        viewModel.onNewPersonGenderChange(Gender.WOMAN)
+        viewModel.choose(Kin.DAUGHTER)
         viewModel.createAndLink("Sara") {}
 
         val sara = repository.people().first().single { it.id != father.id }
@@ -211,12 +240,12 @@ class AddRelationshipViewModelTest {
         val repository = FakePeopleRepository(listOf(mother))
 
         val viewModel = AddRelationshipViewModel(repository, mother.id)
-        viewModel.onTypeChange(RelationshipType.PARENT_OF)
+        viewModel.choose(Kin.DAUGHTER)
         viewModel.createAndLink("Sara") {}
 
         val sara = repository.people().first().single { it.id != mother.id }
         assertEquals("", sara.lastName)
         assertEquals("", sara.arabicLastName)
-        assertEquals(Gender.UNKNOWN, sara.gender)
+        assertEquals(Gender.WOMAN, sara.gender)
     }
 }

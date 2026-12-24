@@ -35,11 +35,34 @@
             android:name=".MainActivity"
             android:exported="true"
             android:label="@string/app_name"
-            android:theme="@style/Theme.SocialGraph">
+            android:launchMode="singleTask"
+            android:theme="@style/Theme.SocialGraph"
+            android:windowSoftInputMode="adjustResize">
 
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+
+            <!-- A part of somebody's graph, tapped in a chat or shared from a
+                 file manager. Chat apps say only "a file" for a type they do
+                 not know, so these are the types such a file turns up under;
+                 what it really is, is read from inside it. Nothing is added
+                 until the button on the screen it opens is pressed. -->
+            <intent-filter android:label="@string/open_with">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="content" />
+                <data android:mimeType="application/octet-stream" />
+                <data android:mimeType="application/vnd.socialgraph.part" />
+            </intent-filter>
+            <intent-filter android:label="@string/open_with">
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="application/octet-stream" />
+                <data android:mimeType="application/zip" />
+                <data android:mimeType="application/vnd.socialgraph.part" />
             </intent-filter>
         </activity>
 

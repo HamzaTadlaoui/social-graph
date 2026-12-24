@@ -18,20 +18,6 @@ interface PersonDao {
     @Query("SELECT * FROM people WHERE id = :id")
     suspend fun find(id: String): PersonEntity?
 
-    /** The list's search box: name, surname and nickname all count (section 8), in either script. */
-    @Query(
-        """
-        SELECT * FROM people
-        WHERE displayName    LIKE '%' || :term || '%'
-           OR lastName       LIKE '%' || :term || '%'
-           OR nickname       LIKE '%' || :term || '%'
-           OR arabicName     LIKE '%' || :term || '%'
-           OR arabicLastName LIKE '%' || :term || '%'
-        ORDER BY displayName COLLATE NOCASE
-        """,
-    )
-    fun search(term: String): Flow<List<PersonEntity>>
-
     @Query("SELECT * FROM people ORDER BY createdAt DESC LIMIT :count")
     fun recentlyAdded(count: Int): Flow<List<PersonEntity>>
 
@@ -43,6 +29,12 @@ interface PersonDao {
 
     @Query("UPDATE people SET isMe = 0 WHERE id != :keep")
     suspend fun clearMe(keep: String)
+
+    @Query("UPDATE people SET isMe = (id = :id)")
+    suspend fun setMe(id: String)
+
+    @Query("DELETE FROM people")
+    suspend fun deleteAll()
 
     @Upsert
     suspend fun upsert(person: PersonEntity)

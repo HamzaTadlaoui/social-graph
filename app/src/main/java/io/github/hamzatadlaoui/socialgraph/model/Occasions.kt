@@ -64,7 +64,8 @@ data class Occasion(
  * the 28th in other years. The count of years is left out when the year was
  * only "about", the same as a birthday's age: a guess is not shown as a fact.
  * A yearly date whose first time is still ahead shows on that first day,
- * without a count. A tie that has ended has no anniversary.
+ * without a count. A tie that has ended, or outlived one of the two, has no
+ * anniversary.
  */
 object Occasions {
 
@@ -91,8 +92,11 @@ object Occasions {
         }
 
         // Each tie is two rows; one of them, always the same one, stands for it.
+        // Once one of the two has died there is nothing left to wish them; the
+        // day they died has an entry of its own.
+        val gone = people.filter { it.death.isKnown }.mapTo(HashSet()) { it.id }
         for (tie in ties.groupBy { it.pairId }.values.map { pair -> pair.minBy { it.fromId } }) {
-            if (tie.end.isKnown) continue
+            if (tie.end.isKnown || tie.fromId in gone || tie.toId in gone) continue
             yearly(tie.start, today, within)?.let { (on, years) ->
                 found += Occasion(
                     kind = OccasionKind.ANNIVERSARY,
@@ -148,6 +152,7 @@ object Occasions {
      * count - nothing has been marked yet.
      */
     private fun yearly(date: FuzzyDate, today: Day, within: Int): Pair<Day, Int?>? {
+        if (!date.exists) return null
         val month = date.month ?: return null
         val day = date.day ?: return null
         val year = date.year ?: return null
@@ -165,6 +170,7 @@ object Occasions {
 
     /** [date] itself, if it is a whole day still to come within the window. */
     private fun once(date: FuzzyDate, today: Day, within: Int): Pair<Day, Int?>? {
+        if (!date.exists) return null
         val on = Day(date.year ?: return null, date.month ?: return null, date.day ?: return null)
         val days = away(on, today)
         return if (days in 0..within) on to null else null

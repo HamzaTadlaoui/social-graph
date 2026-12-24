@@ -4,16 +4,20 @@ import android.net.Uri
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import io.github.hamzatadlaoui.socialgraph.R
 import io.github.hamzatadlaoui.socialgraph.data.PeopleRepository
 import io.github.hamzatadlaoui.socialgraph.data.PersonEntity
 import io.github.hamzatadlaoui.socialgraph.data.PhotoStore
+import io.github.hamzatadlaoui.socialgraph.data.aboutPerson
 import io.github.hamzatadlaoui.socialgraph.model.CropBox
 import io.github.hamzatadlaoui.socialgraph.model.FamilyNames
-import io.github.hamzatadlaoui.socialgraph.model.FuzzyDate
 import io.github.hamzatadlaoui.socialgraph.model.Gender
 import io.github.hamzatadlaoui.socialgraph.model.RelationshipType
+import io.github.hamzatadlaoui.socialgraph.model.TypedDate
+import io.github.hamzatadlaoui.socialgraph.ui.Remover
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
@@ -27,8 +31,11 @@ import kotlinx.coroutines.withContext
 
 /**
  * The state of the one form in the app. [born] is held as the text the user
- * typed and only turned into a [FuzzyDate] on the way to the database, so that
+ * typed and only turned into a date on the way to the database, so that
  * "1974" is as easy to enter as a full date - section 7.
+ *
+ * Kept as text in the screen's saved state too, which is what lets a form
+ * half filled in be there still when Android has closed the app meanwhile.
  */
 data class PersonForm(
     val displayName: String = "",
@@ -46,7 +53,27 @@ data class PersonForm(
     val photo: String = "",
     val isMe: Boolean = false,
 ) {
-    val canSave: Boolean get() = displayName.isNotBlank()
+    val canSave: Boolean
+        get() = displayName.isNotBlank() &&
+            TypedDate.read(born) != TypedDate.Unreadable && TypedDate.read(died) != TypedDate.Unreadable
+
+    /** Something in here that the short form does not show. */
+    val hasDetails: Boolean
+        get() = listOf(arabicName, arabicLastName, nickname, pronouns, died, address, occupation, notes).any { it.isNotBlank() }
+
+    fun packed(): ArrayList<String> = arrayListOf(
+        displayName, lastName, arabicName, arabicLastName, nickname, pronouns, gender.name,
+        born, died, address, occupation, notes, photo, isMe.toString(),
+    )
+
+    companion object {
+        fun unpacked(from: List<String>): PersonForm? = from.takeIf { it.size == 14 }?.let {
+            PersonForm(
+                it[0], it[1], it[2], it[3], it[4], it[5], Gender.fromName(it[6]),
+                it[7], it[8], it[9], it[10], it[11], it[12], it[13].toBoolean(),
+            )
+        }
+    }
 }
 
 /**
@@ -61,10 +88,24 @@ class PersonEditViewModel(
     private val repository: PeopleRepository,
     private val photos: PhotoStore,
     private val personId: String?,
+    private val saved: SavedStateHandle = SavedStateHandle(),
+    private val remover: Remover = Remover(repository, null, null),
+    /** What was typed into a search that found nobody, for a new person. */
+    private val startingName: String = "",
 ) : ViewModel() {
 
     var form by mutableStateOf(PersonForm())
         private set
+
+    /** The form as it was opened, to tell whether there is anything to lose by leaving it. */
+    private var opened = PersonForm()
+
+    val isChanged: Boolean get() = form != opened
+
+    private fun set(form: PersonForm) {
+        this.form = form
+        saved[KEY_FORM] = form.packed()
+    }
 
     /** Null until an existing person has been read; new people never load one. */
     private var existing: PersonEntity? = null
@@ -76,7 +117,11 @@ class PersonEditViewModel(
      * left behind. The person's *saved* photo is only ever deleted by Save
      * itself: picking a new one and then backing out keeps the old face.
      */
-    private val picked = mutableListOf<String>()
+    private val picked = saved.get<ArrayList<String>>(KEY_PICKED).orEmpty().toMutableList()
+
+    private fun rememberPicked() {
+        saved[KEY_PICKED] = ArrayList(picked)
+    }
 
     /** A photo just picked, waiting to be framed, or null when nothing is. */
     var framing by mutableStateOf<String?>(null)
@@ -104,27 +149,33 @@ class PersonEditViewModel(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     init {
-        if (personId != null) {
-            viewModelScope.launch {
-                repository.find(personId)?.let { person ->
-                    existing = person
-                    form = PersonForm(
-                        displayName = person.displayName,
-                        lastName = person.lastName,
-                        arabicName = person.arabicName,
-                        arabicLastName = person.arabicLastName,
-                        nickname = person.nickname,
-                        pronouns = person.pronouns,
-                        gender = person.gender,
-                        born = person.birth.store(),
-                        died = person.death.store(),
-                        address = person.address,
-                        occupation = person.occupation,
-                        notes = person.notes,
-                        photo = person.photo,
-                        isMe = person.isMe,
-                    )
-                }
+        val typed = saved.get<ArrayList<String>>(KEY_FORM)?.let(PersonForm::unpacked)
+        if (typed != null) form = typed
+        viewModelScope.launch {
+            val person = personId?.let { repository.find(it) }
+            if (person != null) {
+                existing = person
+                opened = PersonForm(
+                    displayName = person.displayName,
+                    lastName = person.lastName,
+                    arabicName = person.arabicName,
+                    arabicLastName = person.arabicLastName,
+                    nickname = person.nickname,
+                    pronouns = person.pronouns,
+                    gender = person.gender,
+                    born = person.birth.typed(),
+                    died = person.death.typed(),
+                    address = person.address,
+                    occupation = person.occupation,
+                    notes = person.notes,
+                    photo = person.photo,
+                    isMe = person.isMe,
+                )
+                if (typed == null) form = opened
+            } else if (typed == null && startingName.isNotBlank()) {
+                val known = repository.snapshot().first.map { it.lastName }
+                val (first, last) = FamilyNames.splitKnown(startingName, "", known)
+                set(form.copy(displayName = first, lastName = last))
             }
         }
     }
@@ -139,9 +190,7 @@ class PersonEditViewModel(
         }
     }
 
-    fun update(change: (PersonForm) -> PersonForm) {
-        form = change(form)
-    }
+    fun update(change: (PersonForm) -> PersonForm) = set(change(form))
 
     /**
      * Copies the picked photo in - turned the right way up and brought down
@@ -153,6 +202,7 @@ class PersonEditViewModel(
         viewModelScope.launch {
             val name = withContext(Dispatchers.IO) { photos.save(uri) } ?: return@launch
             picked += name
+            rememberPicked()
             framing = name
         }
     }
@@ -165,9 +215,10 @@ class PersonEditViewModel(
             val cropped = withContext(Dispatchers.IO) { photos.cropTo(source, box) }
             if (cropped != null) {
                 picked += cropped
-                form = form.copy(photo = cropped)
+                rememberPicked()
+                set(form.copy(photo = cropped))
             } else {
-                form = form.copy(photo = source)
+                set(form.copy(photo = source))
             }
         }
     }
@@ -176,27 +227,32 @@ class PersonEditViewModel(
     fun onFramingSkipped() {
         val source = framing ?: return
         framing = null
-        form = form.copy(photo = source)
+        set(form.copy(photo = source))
     }
 
     fun onFramingCancelled() {
         framing = null
     }
 
-    fun removePhoto() {
-        form = form.copy(photo = "")
-    }
+    fun removePhoto() = set(form.copy(photo = ""))
+
+    /** One Save at a time: two quick taps on a new person were two new people. */
+    private var saving = false
 
     fun save(onSaved: (String) -> Unit) {
-        if (!form.canSave) return
+        if (!form.canSave || saving) return
+        saving = true
         viewModelScope.launch {
             // Only one person can be "you", so marking someone unmarks whoever
             // held it before.
             if (form.isMe) {
                 repository.clearMe(existing?.id)
             }
-            val previousPhoto = existing?.photo.orEmpty()
-            val person = (existing ?: PersonEntity(displayName = "")).copy(
+            // Read again rather than taken from when the form was opened:
+            // something else may have been saved on them since.
+            val current = existing?.let { repository.find(it.id) ?: it }
+            val previousPhoto = current?.photo.orEmpty()
+            val person = (current ?: PersonEntity(displayName = "")).copy(
                 displayName = form.displayName.trim(),
                 lastName = form.lastName.trim(),
                 arabicName = form.arabicName.trim(),
@@ -204,8 +260,8 @@ class PersonEditViewModel(
                 nickname = form.nickname.trim(),
                 pronouns = form.pronouns.trim(),
                 gender = form.gender,
-                birth = FuzzyDate.parse(form.born),
-                death = FuzzyDate.parse(form.died),
+                birth = TypedDate.read(form.born).dateOrUnknown,
+                death = TypedDate.read(form.died).dateOrUnknown,
                 address = form.address.trim(),
                 occupation = form.occupation.trim(),
                 notes = form.notes,
@@ -219,18 +275,22 @@ class PersonEditViewModel(
             val unused = picked.filter { it != saved.photo } +
                 listOfNotNull(previousPhoto.takeIf { it.isNotEmpty() && it != saved.photo })
             picked.clear()
+            rememberPicked()
+            opened = form
             withContext(Dispatchers.IO) { unused.forEach(photos::delete) }
             onSaved(saved.id)
+            saving = false
         }
     }
 
+    /** Takes them away, ties and all, with the way back on offer at the bottom of the screen. */
     fun delete(onDeleted: () -> Unit) {
         val person = existing ?: return onDeleted()
         viewModelScope.launch {
-            repository.delete(person)
-            val files = picked.toList() + person.photo
-            picked.clear()
-            withContext(Dispatchers.IO) { files.forEach(photos::delete) }
+            remover.remove(
+                rows = { it.aboutPerson(person.id) },
+                words = { it.getString(R.string.removed_person, person.fullName) },
+            ) { repository.delete(person) }
             onDeleted()
         }
     }
@@ -242,6 +302,9 @@ class PersonEditViewModel(
     }
 
     companion object {
+        private const val KEY_FORM = "form"
+        private const val KEY_PICKED = "picked"
+
         /**
          * The father's name alone when he is known and has one - that is the
          * name a family passes down. Otherwise each parent's, named after

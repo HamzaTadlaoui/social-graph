@@ -122,9 +122,10 @@ object Images {
         }.getOrDefault(false)
     }
 
+    /** False, with nothing left on disk, when it could not all be written. */
     fun writeJpeg(bitmap: Bitmap, output: File): Boolean = runCatching {
         output.outputStream().use { bitmap.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, it) }
-    }.getOrDefault(false)
+    }.getOrDefault(false).also { if (!it) output.delete() }
 
     /** Turns [bitmap], decoded straight off a file, the way the file's EXIF says it is meant to be seen. */
     fun upright(bitmap: Bitmap, orientation: Int): Bitmap {

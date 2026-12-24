@@ -6,9 +6,9 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,15 +18,16 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.AddPhotoAlternate
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.PersonAdd
@@ -34,7 +35,6 @@ import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
@@ -45,12 +45,12 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -60,22 +60,28 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.hamzatadlaoui.socialgraph.R
-import io.github.hamzatadlaoui.socialgraph.ui.name
 import io.github.hamzatadlaoui.socialgraph.data.DocumentStore
 import io.github.hamzatadlaoui.socialgraph.data.EventPhotoEntity
 import io.github.hamzatadlaoui.socialgraph.data.PhotoStore
 import io.github.hamzatadlaoui.socialgraph.model.EventKind
 import io.github.hamzatadlaoui.socialgraph.ui.Avatar
+import io.github.hamzatadlaoui.socialgraph.ui.BigButton
+import io.github.hamzatadlaoui.socialgraph.ui.BottomActions
 import io.github.hamzatadlaoui.socialgraph.ui.FittedPicture
+import io.github.hamzatadlaoui.socialgraph.ui.TitleBar
+import io.github.hamzatadlaoui.socialgraph.ui.calendar.FuzzyDateField
 import io.github.hamzatadlaoui.socialgraph.ui.calendar.YearlySwitch
+import io.github.hamzatadlaoui.socialgraph.ui.name
 import io.github.hamzatadlaoui.socialgraph.ui.rememberCamera
-import io.github.hamzatadlaoui.socialgraph.ui.display
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -84,7 +90,6 @@ import kotlinx.coroutines.withContext
  * field on a person is edited by simply typing into it. Section 4.4-adjacent:
  * the structured counterpart to a free-text fact, section 4.3.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun EventScreen(
     viewModel: EventViewModel,
@@ -100,8 +105,8 @@ fun EventScreen(
     val candidates by viewModel.candidates.collectAsStateWithLifecycle()
     val pictures by viewModel.pictures.collectAsStateWithLifecycle()
 
-    var confirmDelete by remember { mutableStateOf(false) }
-    var pickingAttendee by remember { mutableStateOf(false) }
+    var confirmDelete by rememberSaveable { mutableStateOf(false) }
+    var pickingAttendee by rememberSaveable { mutableStateOf(false) }
     var viewing by remember { mutableStateOf<EventPicture?>(null) }
     var unlinking by remember { mutableStateOf<EventPicture?>(null) }
 
@@ -120,19 +125,16 @@ fun EventScreen(
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = { Text(text = heading, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back))
-                    }
-                },
-                actions = {
-                    IconButton(onClick = { confirmDelete = true }) {
-                        Icon(Icons.Default.Delete, stringResource(R.string.delete_event))
-                    }
-                },
-            )
+            TitleBar(heading, onBack = onBack) {
+                IconButton(onClick = { confirmDelete = true }) {
+                    Icon(Icons.Default.Delete, stringResource(R.string.delete_event))
+                }
+            }
+        },
+        // Kept as it is typed, so this saves nothing - but a page with no way
+        // to say "that is all" leaves one wondering whether it was kept.
+        bottomBar = {
+            BottomActions(Modifier.navigationBarsPadding()) { BigButton(stringResource(R.string.done), onBack) }
         },
     ) { padding ->
         if (event == null) {
@@ -155,27 +157,12 @@ fun EventScreen(
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
             )
-            KindPicker(selected = viewModel.kind, onSelect = viewModel::onKindChange)
-
-            // The line under the date says how it was read, so "1974-3" and
-            // "c 1974" show straight away whether they meant what was hoped.
-            val parsed = viewModel.parsedDate
-            OutlinedTextField(
+            FuzzyDateField(
                 value = viewModel.dateText,
-                onValueChange = viewModel::onDateChange,
-                label = { Text(stringResource(R.string.field_date)) },
-                supportingText = {
-                    Text(
-                        if (parsed.isKnown) {
-                            stringResource(R.string.date_reads_as, parsed.display())
-                        } else {
-                            stringResource(R.string.field_born_hint)
-                        },
-                    )
-                },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
+                onChange = viewModel::onDateChange,
+                label = stringResource(R.string.field_date),
             )
+            KindPicker(selected = viewModel.kind, onSelect = viewModel::onKindChange)
             YearlySwitch(checked = viewModel.yearly, onChange = viewModel::onYearlyChange)
             OutlinedTextField(
                 value = viewModel.location,
@@ -204,16 +191,13 @@ fun EventScreen(
                         .padding(vertical = 4.dp),
                 ) {
                     Avatar(attendee.person.name(), attendee.person.photo, photos, size = 40.dp)
-                    Text(attendee.person.name(), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-                    IconButton(onClick = { viewModel.removeAttendee(attendee.attendeeId) }) {
-                        Icon(Icons.Default.Close, stringResource(R.string.remove_attendee))
+                    Text(attendee.person.name(), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                    IconButton(onClick = { viewModel.removeAttendee(attendee) }) {
+                        Icon(Icons.Default.Close, stringResource(R.string.remove_named, attendee.person.name()))
                     }
                 }
             }
-            TextButton(onClick = { pickingAttendee = true }) {
-                Icon(Icons.Default.PersonAdd, null, modifier = Modifier.size(18.dp))
-                Text(stringResource(R.string.add_attendee), modifier = Modifier.padding(start = 8.dp))
-            }
+            BigButton(stringResource(R.string.add_attendee), { pickingAttendee = true }, icon = Icons.Default.PersonAdd, quiet = true)
 
             SectionHeader(stringResource(R.string.section_photos))
             if (pictures.isNotEmpty()) {
@@ -225,6 +209,7 @@ fun EventScreen(
             }
             PhotoGrid(
                 pictures = pictures,
+                adding = viewModel.adding,
                 photos = photos,
                 files = files,
                 onAdd = {
@@ -308,7 +293,7 @@ private fun SectionHeader(title: String) {
         text = title,
         style = MaterialTheme.typography.titleSmall,
         color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.padding(top = 8.dp),
+        modifier = Modifier.padding(top = 8.dp).semantics { heading() },
     )
 }
 
@@ -350,6 +335,7 @@ private fun KindPicker(selected: EventKind, onSelect: (EventKind) -> Unit) {
 @Composable
 private fun PhotoGrid(
     pictures: List<EventPicture>,
+    adding: Int,
     photos: PhotoStore,
     files: DocumentStore,
     onAdd: () -> Unit,
@@ -370,27 +356,12 @@ private fun PhotoGrid(
                 onLongClick = { onLongPress(picture) },
             )
         }
-        Box(
-            modifier = Modifier
-                .size(THUMB)
-                .clip(MaterialTheme.shapes.small)
-                .background(MaterialTheme.colorScheme.surfaceVariant)
-                .clickable(onClick = onAdd),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(Icons.Default.Add, stringResource(R.string.add_photo))
-        }
-        Box(
-            modifier = Modifier
-                .size(THUMB)
-                .clip(MaterialTheme.shapes.small)
-                .background(MaterialTheme.colorScheme.surfaceVariant)
-                .clickable(onClick = onTake),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(Icons.Default.PhotoCamera, stringResource(R.string.take_photo))
+        if (adding > 0) {
+            Box(modifier = Modifier.size(THUMB), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
         }
     }
+    BigButton(stringResource(R.string.add_photo), onAdd, icon = Icons.Default.AddPhotoAlternate, quiet = true)
+    BigButton(stringResource(R.string.take_photo), onTake, icon = Icons.Default.PhotoCamera, quiet = true)
 }
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -418,7 +389,12 @@ private fun EventPhotoThumb(
             .size(THUMB)
             .clip(MaterialTheme.shapes.small)
             .background(MaterialTheme.colorScheme.surfaceVariant)
-            .combinedClickable(onClick = onClick, onLongClick = onLongClick),
+            .combinedClickable(
+                onClickLabel = stringResource(R.string.open_photo),
+                onLongClickLabel = stringResource(R.string.remove_from_event),
+                onLongClick = onLongClick,
+                onClick = onClick,
+            ),
     ) {
         bitmap?.let { image ->
             Image(
@@ -503,7 +479,7 @@ private fun AttendeePicker(
     onCreateAndAdd: (String) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    var term by remember { mutableStateOf("") }
+    var term by rememberSaveable { mutableStateOf("") }
     val shown = remember(term, candidates) {
         if (term.isBlank()) candidates else candidates.filter { it.person.answersTo(term) }
     }
@@ -549,19 +525,19 @@ private fun AttendeePicker(
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clickable { onToggle(candidate) }
-                                .padding(vertical = 4.dp),
+                                .toggleable(value = candidate.attending, role = Role.Checkbox) { onToggle(candidate) }
+                                .heightIn(min = 56.dp),
                         ) {
-                            Checkbox(checked = candidate.attending, onCheckedChange = { onToggle(candidate) })
-                            Avatar(candidate.person.name(), candidate.person.photo, photos, size = 36.dp)
-                            Text(candidate.person.name(), style = MaterialTheme.typography.bodyLarge)
+                            Checkbox(checked = candidate.attending, onCheckedChange = null)
+                            Avatar(candidate.person.name(), candidate.person.photo, photos, size = 40.dp)
+                            Text(candidate.person.name(), style = MaterialTheme.typography.titleMedium)
                         }
                     }
                 }
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.done_adjusting)) }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.done)) }
         },
     )
 }

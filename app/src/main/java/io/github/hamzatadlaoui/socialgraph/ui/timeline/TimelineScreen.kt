@@ -10,24 +10,23 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.ChildCare
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.HeartBroken
+import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.LocalFlorist
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -42,16 +41,21 @@ import io.github.hamzatadlaoui.socialgraph.model.RelationshipType
 import io.github.hamzatadlaoui.socialgraph.model.Timeline
 import io.github.hamzatadlaoui.socialgraph.model.TimelineEntry
 import io.github.hamzatadlaoui.socialgraph.model.TimelineKind
+import io.github.hamzatadlaoui.socialgraph.ui.NothingYet
+import io.github.hamzatadlaoui.socialgraph.ui.TitleBar
 import io.github.hamzatadlaoui.socialgraph.ui.display
 import io.github.hamzatadlaoui.socialgraph.ui.events.displayTitle
 import io.github.hamzatadlaoui.socialgraph.ui.events.icon
 import io.github.hamzatadlaoui.socialgraph.ui.name
 import io.github.hamzatadlaoui.socialgraph.ui.person.shortLabel
+import io.github.hamzatadlaoui.socialgraph.ui.phrase
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 
@@ -61,6 +65,7 @@ data class TimelineState(
     val people: Map<String, PersonEntity> = emptyMap(),
     val events: Map<String, EventEntity> = emptyMap(),
     val subject: PersonEntity? = null,
+    val loaded: Boolean = false,
 )
 
 /**
@@ -103,11 +108,11 @@ class TimelineViewModel(repository: PeopleRepository, private val personId: Stri
             people = people.associateBy { it.id },
             events = events.associateBy { it.id },
             subject = personId?.let { id -> people.firstOrNull { it.id == id } },
+            loaded = true,
         )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TimelineState())
+    }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TimelineState())
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TimelineScreen(
     viewModel: TimelineViewModel,
@@ -119,35 +124,17 @@ fun TimelineScreen(
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = {
-                    Text(
-                        state.subject?.let { stringResource(R.string.timeline_of, it.name()) }
-                            ?: stringResource(R.string.timeline),
-                    )
-                },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back))
-                    }
-                },
-            )
+            TitleBar(state.subject?.let { phrase(R.string.timeline_of, it.name()) } ?: stringResource(R.string.timeline), onBack = onBack)
         },
     ) { padding ->
         if (state.entries.isEmpty()) {
-            Text(
-                text = stringResource(R.string.timeline_empty),
-                style = MaterialTheme.typography.bodyLarge,
-                textAlign = TextAlign.Center,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(padding).fillMaxWidth().padding(32.dp),
-            )
+            if (state.loaded) NothingYet(Icons.Default.History, stringResource(R.string.timeline_empty), Modifier.padding(padding))
             return@Scaffold
         }
 
         // Grouped under a heading per year: a timeline is read by the year
         // before anything else.
-        val byYear = state.entries.groupBy { it.date.year }
+        val byYear = remember(state.entries) { state.entries.groupBy { it.date.year } }
         LazyColumn(modifier = Modifier.padding(padding).fillMaxSize()) {
             for ((year, entries) in byYear) {
                 item(key = "year-$year") {
@@ -155,7 +142,7 @@ fun TimelineScreen(
                         text = year?.toString().orEmpty(),
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp),
+                        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp).semantics { heading() },
                     )
                 }
                 items(entries) { entry ->
@@ -212,7 +199,7 @@ private fun EntryRow(
             Text(text, style = MaterialTheme.typography.bodyLarge)
             val detail = listOfNotNull(entry.date.display(), event?.location?.takeIf { it.isNotBlank() })
                 .joinToString(" · ")
-            Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(detail, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

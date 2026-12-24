@@ -4,6 +4,7 @@ import androidx.room.Entity
 import androidx.room.PrimaryKey
 import io.github.hamzatadlaoui.socialgraph.model.FuzzyDate
 import io.github.hamzatadlaoui.socialgraph.model.Gender
+import io.github.hamzatadlaoui.socialgraph.model.PeopleSearch
 import java.util.UUID
 
 /**
@@ -72,9 +73,7 @@ data class PersonEntity(
 
     /** Whether a search for [term] should find them, in either script. */
     fun answersTo(term: String): Boolean {
-        val wanted = term.trim()
-        if (wanted.isEmpty()) return true
-        return listOf(fullName, shownName(arabic = true), nickname).any { it.contains(wanted, ignoreCase = true) }
+        return PeopleSearch.matchesName(this, term)
     }
 
     /**

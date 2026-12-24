@@ -1,5 +1,10 @@
 package io.github.hamzatadlaoui.socialgraph.ui.family
 
+import kotlinx.coroutines.flow.flowOn
+import kotlin.coroutines.CoroutineContext
+import kotlinx.coroutines.Dispatchers
+import io.github.hamzatadlaoui.socialgraph.ui.drawing.Viewport
+import io.github.hamzatadlaoui.socialgraph.ui.LookingAt
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -7,7 +12,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.hamzatadlaoui.socialgraph.data.PeopleRepository
 import io.github.hamzatadlaoui.socialgraph.data.PersonEntity
-import io.github.hamzatadlaoui.socialgraph.graph.Edge
+import io.github.hamzatadlaoui.socialgraph.data.RelationshipEntity
 import io.github.hamzatadlaoui.socialgraph.graph.PeopleGraph
 import io.github.hamzatadlaoui.socialgraph.graph.TreePlace
 import io.github.hamzatadlaoui.socialgraph.graph.familyTree
@@ -25,12 +30,35 @@ data class FamilyState(
     val nodes: List<TreeNode> = emptyList(),
     val couples: List<Pair<String, String>> = emptyList(),
     val descents: List<Pair<String, String>> = emptyList(),
+    val isRecentred: Boolean = false,
+    /** Nobody's parents, partner or children have been recorded yet. */
     val isEmpty: Boolean = true,
-)
+    val loaded: Boolean = false,
+) {
+    companion object {
+        /** The tree around [root] among [people]; also what a picture to send is drawn from. */
+        fun of(root: PersonEntity, people: List<PersonEntity>, ties: List<RelationshipEntity>, generations: Int): FamilyState {
+            val tree = familyTree(PeopleGraph.of(ties), root.id, up = generations, down = generations)
+            val byId = people.associateBy { it.id }
+            return FamilyState(
+                root = root,
+                nodes = tree.places.mapNotNull { place -> byId[place.id]?.let { TreeNode(it, place) } },
+                couples = tree.couples,
+                descents = tree.descents,
+                isEmpty = ties.none { it.type.isFamily },
+                loaded = true,
+            )
+        }
+    }
+}
 
-class FamilyViewModel(private val repository: PeopleRepository) : ViewModel() {
+class FamilyViewModel(
+    repository: PeopleRepository,
+    private val lookingAt: LookingAt = LookingAt(),
+    work: CoroutineContext = Dispatchers.Default,
+) : ViewModel() {
 
-    private val chosenRoot = MutableStateFlow<String?>(null)
+    val viewport = Viewport(nearest = 3f, furthest = 0.06f)
 
     /** How many generations either way; section 5.4's depth control. */
     var generations by mutableStateOf(2)
@@ -41,35 +69,34 @@ class FamilyViewModel(private val repository: PeopleRepository) : ViewModel() {
     val state: StateFlow<FamilyState> = combine(
         repository.people(),
         repository.allRelationships(),
-        chosenRoot,
+        lookingAt.centre,
         depth,
     ) { people, relationships, chosen, depth ->
-        val root = people.firstOrNull { it.id == chosen }
-            ?: people.firstOrNull { it.isMe }
-            ?: people.firstOrNull()
-            ?: return@combine FamilyState()
-
-        val graph = PeopleGraph(relationships.map { Edge(it.pairId, it.fromId, it.toId, it.type) })
-        val tree = familyTree(graph, root.id, up = depth, down = depth)
-        val byId = people.associateBy { it.id }
-
-        FamilyState(
-            root = root,
-            nodes = tree.places.mapNotNull { place ->
-                byId[place.id]?.let { TreeNode(it, place) }
-            },
-            couples = tree.couples,
-            descents = tree.descents,
-            isEmpty = false,
-        )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), FamilyState())
+        val picked = people.firstOrNull { it.id == chosen }
+        val me = people.firstOrNull { it.isMe }
+        val root = picked ?: me ?: people.firstOrNull() ?: return@combine FamilyState(loaded = true)
+        FamilyState.of(root, people, relationships, depth)
+            .copy(isRecentred = picked != null && picked.id != (me ?: people.first()).id)
+    }.flowOn(work).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), FamilyState())
 
     fun rootOn(personId: String) {
-        chosenRoot.value = personId
+        lookingAt.centre.value = personId
+        viewport.reset()
+    }
+
+    fun uncentre() {
+        lookingAt.centre.value = null
+        viewport.reset()
     }
 
     fun onGenerationsChange(value: Int) {
-        generations = value
-        depth.value = value
+        generations = value.coerceIn(MIN_GENERATIONS, MAX_GENERATIONS)
+        depth.value = generations
+        viewport.reset()
+    }
+
+    companion object {
+        const val MIN_GENERATIONS = 1
+        const val MAX_GENERATIONS = 6
     }
 }

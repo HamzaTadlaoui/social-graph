@@ -3,19 +3,23 @@ package io.github.hamzatadlaoui.socialgraph.ui.person
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import io.github.hamzatadlaoui.socialgraph.R
 import io.github.hamzatadlaoui.socialgraph.data.PeopleRepository
 import io.github.hamzatadlaoui.socialgraph.data.PersonEntity
 import io.github.hamzatadlaoui.socialgraph.model.FamilyNames
 import io.github.hamzatadlaoui.socialgraph.model.Gender
 import io.github.hamzatadlaoui.socialgraph.model.RelationshipType
-import io.github.hamzatadlaoui.socialgraph.model.TieCategory
+import io.github.hamzatadlaoui.socialgraph.model.Kin
+import io.github.hamzatadlaoui.socialgraph.ui.Notices
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
@@ -49,25 +53,42 @@ data class FollowUpPrompt(
 /**
  * The family name a person created from [subject]'s page starts out with:
  * a father's, for a child of his, since that is the name a family passes
- * down. Nobody else is given one - a new parent, partner or friend could be
- * from any family at all, and a mother's name is not usually passed on.
- * Shown on the "Create" row before anything is saved, and editable after.
+ * down - or her husband's, for a child of hers - and the same name shared
+ * the other way, for a man's own father and anyone's brothers and sisters.
+ * Nobody else is given one: a new mother, wife or friend could be from any
+ * family at all. Shown on the button before anything is saved.
  */
-fun inheritedFamilyName(subject: PersonEntity?, type: RelationshipType): String =
-    if (subject != null && type == RelationshipType.PARENT_OF && subject.effectiveGender == Gender.MAN) {
-        subject.lastName.trim()
-    } else {
-        ""
-    }
+fun inheritedFamilyName(
+    subject: PersonEntity?,
+    type: RelationshipType,
+    newGender: Gender = Gender.UNKNOWN,
+    husband: PersonEntity? = null,
+): String = when {
+    subject == null -> ""
+    type == RelationshipType.PARENT_OF && subject.effectiveGender == Gender.MAN -> subject.lastName.trim()
+    type == RelationshipType.PARENT_OF -> husband?.lastName?.trim().orEmpty()
+    type == RelationshipType.CHILD_OF && newGender == Gender.MAN -> subject.lastName.trim()
+    type == RelationshipType.SIBLING_OF || type == RelationshipType.TWIN_OF -> subject.lastName.trim()
+    else -> ""
+}
 
+/**
+ * Adding the people around one person: first what they are to them, then who
+ * they are. The screen stays open for the next one - a family is rarely one
+ * brother - until whoever is adding says they are done.
+ */
 @OptIn(ExperimentalCoroutinesApi::class)
 class AddRelationshipViewModel(
     private val repository: PeopleRepository,
     private val personId: String,
+    private val notices: Notices? = null,
 ) : ViewModel() {
 
-    var type by mutableStateOf(RelationshipType.FRIEND_OF)
+    /** What the next person is to this one; null while that is being asked. */
+    var kin by mutableStateOf<Kin?>(null)
         private set
+
+    val type: RelationshipType get() = kin?.type ?: RelationshipType.FRIEND_OF
 
     var customLabel by mutableStateOf("")
         private set
@@ -80,59 +101,52 @@ class AddRelationshipViewModel(
 
     private var onAllResolved: (() -> Unit)? = null
 
-    /** Everyone but the person whose page we came from: nobody is their own cousin. */
-    val matches: StateFlow<List<PersonEntity>> = _query
-        .flatMapLatest { repository.search(it) }
-        .map { people -> people.filterNot { it.id == personId } }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
-
-    /** Whose page this was opened from - for the family name a new child of theirs takes. */
+    /** Whose page this was opened from. */
     val subject: StateFlow<PersonEntity?> = repository.person(personId)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
-    /** Which of the seven the current [type] falls under; see [TieCategory]. */
-    val category: TieCategory get() = TieCategory.of(type)
+    /** Who is already recorded as what, so the buttons can say so: "Father: Mourad". */
+    val already: StateFlow<Map<Kin, List<PersonEntity>>> =
+        combine(repository.relationshipsOf(personId), repository.people()) { ties, people ->
+            val byId = people.associateBy { it.id }
+            Kin.entries.associateWith { kin ->
+                ties.filter { it.type == kin.type }.mapNotNull { byId[it.toId] }.distinctBy { it.id }
+                    .filter { kin.gender == Gender.UNKNOWN || it.effectiveGender == kin.gender }
+            }.filterValues { it.isNotEmpty() }
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
 
     /**
-     * The subject's gender, when it has not been recorded and is said here
-     * instead - picking "father" rather than "mother" under Parent. Written
-     * onto the subject along with the tie; a gender already recorded is
-     * never overwritten from this screen.
+     * Who the name being typed may already belong to: everyone but the
+     * person whose page this is, and those who already are what is being
+     * added. For a father, women last - rather than left out, since what is
+     * recorded may be what is wrong.
      */
-    var subjectGender by mutableStateOf<Gender?>(null)
-        private set
+    val matches: StateFlow<List<PersonEntity>> = combine(
+        _query.flatMapLatest { repository.search(it) },
+        already,
+        snapshotFlow { kin },
+    ) { people, already, kin ->
+        val done = kin?.let { already[it] }.orEmpty().mapTo(HashSet()) { it.id }
+        people.filterNot { it.id == personId || it.id in done }
+            .sortedBy { kin != null && kin.gender != Gender.UNKNOWN && it.effectiveGender != Gender.UNKNOWN && it.effectiveGender != kin.gender }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    /** The gender a person created from the search box starts out with. */
-    var newPersonGender by mutableStateOf(Gender.UNKNOWN)
-        private set
+    /** The family name a new person would get if none is typed; see [inheritedFamilyName]. */
+    val familyName: StateFlow<String> = combine(subject, already, snapshotFlow { kin }) { subject, already, kin ->
+        familyNameFor(subject, kin, already[Kin.HUSBAND].orEmpty())
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), "")
 
-    fun onTypeChange(type: RelationshipType) {
-        this.type = type
-    }
+    private fun familyNameFor(subject: PersonEntity?, kin: Kin?, husbands: List<PersonEntity>): String =
+        if (kin == null) "" else inheritedFamilyName(subject, kin.type, kin.gender, husbands.singleOrNull())
 
-    /** Picking a category keeps the precise kind when it still fits, and otherwise starts from its default. */
-    fun onCategoryChange(category: TieCategory) {
-        if (type !in category.kinds) type = category.default
-    }
+    val familyNames: StateFlow<List<String>> = repository.people()
+        .map { people -> FamilyNames.ranked(people.map { it.lastName }) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    fun onSubjectGenderChange(gender: Gender) {
-        subjectGender = if (subjectGender == gender) null else gender
-    }
-
-    fun onNewPersonGenderChange(gender: Gender) {
-        newPersonGender = if (newPersonGender == gender) Gender.UNKNOWN else gender
-    }
-
-    /** The subject as this screen currently sees them: their record, plus a gender said here. */
-    fun withPendingGender(subject: PersonEntity?): PersonEntity? {
-        val said = subjectGender ?: return subject
-        return if (subject != null && subject.gender == Gender.UNKNOWN) subject.copy(gender = said) else subject
-    }
-
-    private suspend fun recordSubjectGender() {
-        val said = subjectGender ?: return
-        val subject = repository.find(personId) ?: return
-        if (subject.gender == Gender.UNKNOWN) repository.save(subject.copy(gender = said))
+    fun choose(kin: Kin?) {
+        this.kin = kin
+        _query.value = ""
+        customLabel = ""
     }
 
     fun onCustomLabelChange(label: String) {
@@ -143,12 +157,27 @@ class AddRelationshipViewModel(
         _query.value = text
     }
 
-    fun linkTo(otherId: String, onLinked: () -> Unit) {
+    /** One at a time: a second tap while the first is being written would add a second person of the same name. */
+    private var writing = false
+
+    private fun write(block: suspend () -> Unit) {
+        if (writing) return
+        writing = true
         viewModelScope.launch {
-            recordSubjectGender()
-            repository.link(personId, otherId, type, customLabel.trim())
-            finishLinking(otherId, onLinked)
+            try {
+                block()
+            } finally {
+                writing = false
+            }
         }
+    }
+
+    fun linkTo(otherId: String, onLinked: () -> Unit) = write {
+        val kin = kin ?: return@write
+        val other = repository.find(otherId) ?: return@write
+        // Saying someone is the mother says she is a woman, unless that has been said already.
+        if (kin.gender != Gender.UNKNOWN && other.effectiveGender == Gender.UNKNOWN) repository.save(other.copy(gender = kin.gender))
+        record(kin, other, onLinked)
     }
 
     /**
@@ -156,26 +185,33 @@ class AddRelationshipViewModel(
      * is not in the database yet, they are created from the search box and tied
      * on in the same step.
      */
-    fun createAndLink(name: String, onLinked: () -> Unit) {
+    fun createAndLink(name: String, onLinked: () -> Unit) = write {
+        val kin = kin ?: return@write
         val trimmed = name.trim()
-        if (trimmed.isEmpty()) return
-        viewModelScope.launch {
-            recordSubjectGender()
-            val subjectNow = repository.find(personId)
-            val family = inheritedFamilyName(subjectNow, type)
-            val (first, last) = FamilyNames.split(trimmed, family)
-            // A father's Arabic family name comes down with his Latin one.
-            val arabicFamily = if (family.isNotEmpty()) subjectNow?.arabicLastName?.trim().orEmpty() else ""
-            val created = repository.save(
-                PersonEntity(displayName = first, lastName = last, arabicLastName = arabicFamily, gender = newPersonGender),
-            )
-            repository.link(personId, created.id, type, customLabel.trim())
-            finishLinking(created.id, onLinked)
-        }
+        if (trimmed.isEmpty()) return@write
+        val subjectNow = repository.find(personId)
+        val (people, _) = repository.snapshot()
+        val husbands = repository.relationshipsOf(personId).first().filter { it.type == RelationshipType.SPOUSE_OF }
+            .mapNotNull { repository.find(it.toId) }.filter { it.effectiveGender == Gender.MAN }
+        val family = familyNameFor(subjectNow, kin, husbands)
+        val (first, last) = FamilyNames.splitKnown(trimmed, family, people.map { it.lastName })
+        // The Arabic family name comes along with the Latin one.
+        val arabicFamily = listOfNotNull(subjectNow).plus(husbands)
+            .firstOrNull { last.isNotEmpty() && FamilyNames.fold(it.lastName) == FamilyNames.fold(last) }?.arabicLastName?.trim().orEmpty()
+        val created = repository.save(
+            PersonEntity(displayName = first, lastName = last, arabicLastName = arabicFamily, gender = kin.gender),
+        )
+        record(kin, created, onLinked)
     }
 
-    private suspend fun finishLinking(newPersonId: String, onLinked: () -> Unit) {
-        val prompts = gatherFollowUps(newPersonId)
+    private suspend fun record(kin: Kin, other: PersonEntity, onLinked: () -> Unit) {
+        if (!repository.link(personId, other.id, kin.type, customLabel.trim())) {
+            // Already so, or it would make somebody their own grandfather.
+            notices?.say(R.string.tie_not_possible, other.fullName)
+            return
+        }
+        val prompts = gatherFollowUps(other.id, kin.type)
+        choose(null)
         if (prompts.isEmpty()) {
             onLinked()
         } else {
@@ -191,7 +227,7 @@ class AddRelationshipViewModel(
      * parent the subject's children, or a new sibling who shares the
      * subject's recorded parent too.
      */
-    private suspend fun gatherFollowUps(newPersonId: String): List<FollowUpPrompt> {
+    private suspend fun gatherFollowUps(newPersonId: String, type: RelationshipType): List<FollowUpPrompt> {
         val newPerson = repository.find(newPersonId) ?: return emptyList()
         val subjectTies = repository.relationshipsOf(personId).first()
         val newPersonTies = repository.relationshipsOf(newPersonId).first()
@@ -243,20 +279,27 @@ class AddRelationshipViewModel(
     }
 
     fun confirmPrompt(prompt: FollowUpPrompt) {
+        if (!answered(prompt)) return
         viewModelScope.launch {
             repository.link(prompt.fromId, prompt.toId, RelationshipType.PARENT_OF)
-            advancePrompt()
+            finishIfAnswered()
         }
     }
 
     fun declinePrompt(prompt: FollowUpPrompt) {
-        advancePrompt()
+        if (answered(prompt)) finishIfAnswered()
     }
 
-    private fun advancePrompt() {
-        val remaining = _pendingPrompts.value.drop(1)
-        _pendingPrompts.value = remaining
-        if (remaining.isEmpty()) {
+    /** Only the question on screen can be answered: the second of two quick taps is not an answer to the next one. */
+    private fun answered(prompt: FollowUpPrompt): Boolean {
+        val asked = _pendingPrompts.value
+        if (asked.firstOrNull() != prompt) return false
+        _pendingPrompts.value = asked.drop(1)
+        return true
+    }
+
+    private fun finishIfAnswered() {
+        if (_pendingPrompts.value.isEmpty()) {
             onAllResolved?.invoke()
             onAllResolved = null
         }

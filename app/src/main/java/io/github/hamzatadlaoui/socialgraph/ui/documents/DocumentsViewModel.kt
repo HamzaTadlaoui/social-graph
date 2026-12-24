@@ -28,11 +28,16 @@ class DocumentsViewModel(
     var query by mutableStateOf("")
         private set
 
+    /** A file is being copied in, which for a video takes a while. */
+    var adding by mutableStateOf(false)
+        private set
+
     private val term = MutableStateFlow("")
 
-    val documents: StateFlow<List<DocumentEntity>> = term
+    /** Null until the database has answered: a shelf that is still opening is not an empty one. */
+    val documents: StateFlow<List<DocumentEntity>?> = term
         .flatMapLatest { repository.searchDocuments(it) }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     fun onQueryChange(value: String) {
         query = value
@@ -44,9 +49,11 @@ class DocumentsViewModel(
      * done off the main thread; a scanned certificate can be several megabytes.
      */
     fun add(uri: Uri?, onDone: (DocumentEntity?) -> Unit = {}) {
-        if (uri == null) return
+        if (uri == null || adding) return
+        adding = true
         viewModelScope.launch {
             val picked = withContext(Dispatchers.IO) { files.save(uri) }
+            adding = false
             if (picked == null) {
                 onDone(null)
                 return@launch

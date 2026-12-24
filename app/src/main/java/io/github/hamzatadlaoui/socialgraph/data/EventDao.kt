@@ -18,18 +18,6 @@ interface EventDao {
     @Query("SELECT * FROM events WHERE id = :id")
     suspend fun find(id: String): EventEntity?
 
-    /** The list's search box: title, location and description all count. */
-    @Query(
-        """
-        SELECT * FROM events
-        WHERE title       LIKE '%' || :term || '%'
-           OR location    LIKE '%' || :term || '%'
-           OR description LIKE '%' || :term || '%'
-        ORDER BY addedAt DESC
-        """,
-    )
-    fun search(term: String): Flow<List<EventEntity>>
-
     @Query("SELECT * FROM events")
     suspend fun snapshot(): List<EventEntity>
 
@@ -41,6 +29,9 @@ interface EventDao {
 
     @Delete
     suspend fun delete(event: EventEntity)
+
+    @Query("DELETE FROM events")
+    suspend fun deleteAll()
 
     @Query("SELECT * FROM event_attendees WHERE eventId = :eventId")
     fun attendeesOn(eventId: String): Flow<List<EventAttendeeEntity>>

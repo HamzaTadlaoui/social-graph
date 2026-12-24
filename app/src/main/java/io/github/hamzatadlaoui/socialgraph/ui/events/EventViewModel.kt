@@ -2,10 +2,13 @@ package io.github.hamzatadlaoui.socialgraph.ui.events
 
 import android.net.Uri
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import io.github.hamzatadlaoui.socialgraph.R
+import io.github.hamzatadlaoui.socialgraph.data.Contents
 import io.github.hamzatadlaoui.socialgraph.data.DocumentEntity
 import io.github.hamzatadlaoui.socialgraph.data.DocumentStore
 import io.github.hamzatadlaoui.socialgraph.data.EventAttendeeEntity
@@ -14,8 +17,11 @@ import io.github.hamzatadlaoui.socialgraph.data.EventPhotoEntity
 import io.github.hamzatadlaoui.socialgraph.data.PeopleRepository
 import io.github.hamzatadlaoui.socialgraph.data.PersonEntity
 import io.github.hamzatadlaoui.socialgraph.data.PhotoStore
+import io.github.hamzatadlaoui.socialgraph.data.aboutEvent
 import io.github.hamzatadlaoui.socialgraph.model.EventKind
 import io.github.hamzatadlaoui.socialgraph.model.FuzzyDate
+import io.github.hamzatadlaoui.socialgraph.model.TypedDate
+import io.github.hamzatadlaoui.socialgraph.ui.Remover
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -61,6 +67,7 @@ class EventViewModel(
      * outlives it; tests hand in their own to wait on it.
      */
     private val cleanup: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
+    private val remover: Remover = Remover(repository, null, null),
 ) : ViewModel() {
 
     // A local draft rather than reading straight from the [event] flow into
@@ -94,7 +101,7 @@ class EventViewModel(
             loaded = found
             title = found.title
             kind = found.kind
-            dateText = found.date.store()
+            dateText = found.date.typed()
             location = found.location
             description = found.description
             yearly = found.yearly
@@ -126,9 +133,6 @@ class EventViewModel(
                 .filter { it.isFiled || it.row.fileName.isNotEmpty() }
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    /** What the date field currently reads as, for the line under it. */
-    val parsedDate: FuzzyDate get() = FuzzyDate.parse(dateText)
-
     /**
      * Writes the whole draft, not just the field that changed. Patching one
      * field onto the last row the flow had seen lost edits: type a title,
@@ -140,7 +144,12 @@ class EventViewModel(
             base.copy(
                 title = title,
                 kind = kind,
-                date = FuzzyDate.parse(dateText),
+                // Saved as it is typed, so half a date must not wipe the one already there.
+                date = when (val read = TypedDate.read(dateText)) {
+                    is TypedDate.Read -> read.date
+                    TypedDate.Blank -> FuzzyDate.Unknown
+                    TypedDate.Unreadable -> base.date
+                },
                 location = location,
                 description = description,
                 yearly = yearly,
@@ -205,15 +214,28 @@ class EventViewModel(
     /** The other half of adding someone new mid-event: create them and mark them present in one step. */
     fun createAndAddAttendee(name: String) {
         val trimmed = name.trim()
-        if (trimmed.isEmpty()) return
+        if (trimmed.isEmpty() || creating) return
+        creating = true
         viewModelScope.launch {
-            val created = repository.save(PersonEntity(displayName = trimmed))
-            repository.attend(EventAttendeeEntity(eventId = eventId, personId = created.id))
+            try {
+                val created = repository.save(PersonEntity(displayName = trimmed))
+                repository.attend(EventAttendeeEntity(eventId = eventId, personId = created.id))
+            } finally {
+                creating = false
+            }
         }
     }
 
-    fun removeAttendee(attendeeId: String) {
-        viewModelScope.launch { repository.unattend(attendeeId) }
+    /** Two quick taps are one new person. */
+    private var creating = false
+
+    fun removeAttendee(attendee: Attendee) {
+        viewModelScope.launch {
+            remover.remove(
+                rows = { all -> Contents(attendees = all.attendees.filter { it.id == attendee.attendeeId }) },
+                words = { it.getString(R.string.removed_named, attendee.person.fullName) },
+            ) { repository.unattend(attendee.attendeeId) }
+        }
     }
 
     /**
@@ -221,26 +243,48 @@ class EventViewModel(
      * every document is - and puts it on this event. Being a document is what
      * lets the people in it be tagged, face by face; it is titled and dated
      * after the event, so the shelf still says what it is a photo of.
+     *
+     * Not in this screen's scope: thirty photos take a while, and leaving
+     * before the last of them used to leave the rest behind.
      */
     fun addPhotos(uris: List<Uri>) {
         val store = files ?: return
-        viewModelScope.launch {
-            for (uri in uris) {
-                val picked = withContext(Dispatchers.IO) { store.save(uri) } ?: continue
-                val document = repository.saveDocument(
-                    DocumentEntity(
-                        fileName = picked.fileName,
-                        originalName = picked.originalName,
-                        mimeType = picked.mimeType,
-                        title = title.trim(),
-                        dated = FuzzyDate.parse(dateText),
-                        sizeBytes = picked.size,
-                    ),
-                )
-                repository.addEventPhoto(EventPhotoEntity(eventId = eventId, documentId = document.id))
+        if (uris.isEmpty()) return
+        val named = title.trim()
+        val dated = TypedDate.read(dateText).dateOrUnknown
+        adding += uris.size
+        cleanup.launch {
+            importing.withLock {
+                for (uri in uris) {
+                    val picked = withContext(Dispatchers.IO) { store.save(uri) }
+                    // The event may have been deleted while its photos were still coming in.
+                    if (picked != null && repository.findEvent(eventId) != null) {
+                        val document = repository.saveDocument(
+                            DocumentEntity(
+                                fileName = picked.fileName,
+                                originalName = picked.originalName,
+                                mimeType = picked.mimeType,
+                                title = named,
+                                dated = dated,
+                                sizeBytes = picked.size,
+                            ),
+                        )
+                        repository.addEventPhoto(EventPhotoEntity(eventId = eventId, documentId = document.id))
+                    } else if (picked != null) {
+                        store.delete(picked.fileName)
+                    }
+                    withContext(Dispatchers.Main) { adding-- }
+                }
             }
         }
     }
+
+    /** How many photos are still on their way in. */
+    var adding by mutableIntStateOf(0)
+        private set
+
+    /** Held while photos come in, so an event with nothing else on it is not tidied away from under them. */
+    private val importing = Mutex()
 
     /**
      * Takes a photo off this event. A filed one stays on the Files shelf, with
@@ -248,13 +292,19 @@ class EventViewModel(
      * nowhere else to be, so it goes.
      */
     fun removePhoto(picture: EventPicture) {
+        val document = picture.document
         viewModelScope.launch {
-            val document = picture.document
-            if (document != null) {
-                repository.unlinkEventDocument(eventId, document.id)
-            } else {
-                repository.removeEventPhoto(picture.row.id)
-                withContext(Dispatchers.IO) { photos?.delete(picture.row.fileName) }
+            remover.remove(
+                rows = { all ->
+                    Contents(
+                        eventPhotos = all.eventPhotos.filter {
+                            it.id == picture.row.id || (document != null && it.eventId == eventId && it.documentId == document.id)
+                        },
+                    )
+                },
+                words = { it.getString(R.string.photo_removed) },
+            ) {
+                if (document != null) repository.unlinkEventDocument(eventId, document.id) else repository.removeEventPhoto(picture.row.id)
             }
         }
     }
@@ -266,11 +316,14 @@ class EventViewModel(
      */
     fun delete(onDone: () -> Unit) {
         viewModelScope.launch {
-            val current = event.value ?: repository.findEvent(eventId) ?: return@launch
-            val legacy = repository.photosOn(eventId).first().map { it.fileName }.filter { it.isNotEmpty() }
+            // Whatever was typed last is on its way to the database; what comes back has to have it.
+            writing.withLock { }
+            val current = repository.findEvent(eventId) ?: return@launch
             deleted = true
-            repository.deleteEvent(current)
-            withContext(Dispatchers.IO) { legacy.forEach { photos?.delete(it) } }
+            remover.remove(
+                rows = { it.aboutEvent(eventId) },
+                words = { it.getString(R.string.event_removed) },
+            ) { repository.deleteEvent(current) }
             onDone()
         }
     }
@@ -286,7 +339,7 @@ class EventViewModel(
      */
     override fun onCleared() {
         if (deleted) return
-        cleanup.launch { discardIfBlank() }
+        cleanup.launch { importing.withLock { discardIfBlank() } }
     }
 
     /** True when the event was blank and has been deleted. */

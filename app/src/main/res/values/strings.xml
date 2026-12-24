@@ -2,12 +2,11 @@
     <string name="app_name">Social Graph</string>
 
     <string name="tab_people">People</string>
-    <string name="tab_graph">Graph</string>
+    <string name="tab_graph">Network</string>
     <string name="tab_family">Family</string>
     <string name="tab_events">Events</string>
 
-    <string name="search_people">Search people</string>
-    <string name="no_one_yet">Nobody here yet.\n\nAdd the first person with the button below.</string>
+    <string name="search_people">Search a name</string>
     <string name="no_one_found">Nobody by that name.</string>
 
     <string name="add_person">Add person</string>
@@ -25,41 +24,35 @@
     <string name="field_nickname">Nickname</string>
     <string name="field_pronouns">Pronouns</string>
     <string name="field_born">Born</string>
-    <string name="field_born_hint">1974, 1974-03, 1974-03-12, or c.1974 if you are unsure</string>
+    <string name="field_born_hint">1974, or 12/03/1974, or March 1974. Not sure? Write: about 1974</string>
     <string name="field_died">Died</string>
     <string name="field_address">Address</string>
-    <string name="field_occupation">Occupation</string>
+    <string name="field_occupation">Job</string>
     <string name="field_notes">Notes</string>
     <string name="this_is_me">This is me</string>
     <string name="this_is_me_hint">The graph and the family tree open on you.</string>
 
     <string name="delete_person_title">Delete %1$s?</string>
-    <string name="delete_person_body">Their relationships go with them. This cannot be undone.</string>
+    <string name="delete_person_body">Their page goes, and their ties to everyone else. You can take it back just after.</string>
 
     <string name="unknown">Unknown</string>
-    <string name="born_on">Born %1$s</string>
-    <string name="add_relationship">Add relationship</string>
     <string name="remove_relationship">Remove relationship</string>
-    <string name="make_official">Make official</string>
+    <string name="make_official">Write it down</string>
     <string name="no_relationships_yet">No relationships recorded yet.</string>
     <string name="tab_personal_info">Personal info</string>
     <string name="tab_relationships">Relationships</string>
     <string name="no_notes_yet">No notes yet.</string>
-    <string name="relationship_subject">%1$s…</string>
-    <string name="relationship_kind">Relationship</string>
-    <string name="relationship_label">What to call it</string>
+    <string name="relationship_label">What are they? Godfather, tutor…</string>
     <string name="which_person">Search or type a new name</string>
-    <string name="create_and_link">Create “%1$s” and link them</string>
     <string name="follow_up_title">Also worth recording?</string>
     <string name="follow_up_child_of_partner">Is %1$s also %2$s\'s child?</string>
     <string name="follow_up_partner_parent_of">Is %1$s also a parent of %2$s?</string>
     <string name="follow_up_parent_of_sibling">Is %1$s also %2$s\'s parent?</string>
-    <string name="confirm_partners_child">Is %1$s also your child?</string>
-    <string name="confirm_parents_partner">Is %1$s also your parent?</string>
-    <string name="confirm_sibling">Is %1$s also your sibling?</string>
+    <string name="confirm_partners_child">Is %1$s also %2$s’s child?</string>
+    <string name="confirm_parents_partner">Is %1$s also %2$s’s parent?</string>
+    <string name="confirm_sibling">Is %1$s also %2$s’s brother or sister?</string>
 
     <!-- Short categorised facts about a person, and the categories offered up front. -->
-    <string name="facts">Facts</string>
     <string name="fact_category_personality">Personality</string>
     <string name="add_fact">Add a fact</string>
     <string name="fact_hint">Add a fact…</string>
@@ -88,7 +81,7 @@
     <string name="section_employers">Employers</string>
     <string name="section_employees">Employees</string>
     <string name="section_neighbours">Neighbours</string>
-    <string name="section_knows">Knows</string>
+    <string name="section_knows">Acquaintances</string>
     <string name="section_other">Other</string>
 
     <!-- Read as "Sophie … is the parent of … someone". -->
@@ -124,39 +117,32 @@
         <item>December</item>
     </string-array>
 
-    <string name="graph_everyone">Show everyone</string>
-    <string name="graph_close_up">Back to close up</string>
-    <string name="filter_ties">Filter</string>
+    <string name="graph_everyone">See everyone</string>
     <string name="filter_all">All ties</string>
     <string name="filter_family">Family only</string>
     <string name="filter_social">Friends and neighbours</string>
     <string name="filter_work">Work</string>
-    <string name="hops">HOPS %1$s</string>
-    <string name="fewer_hops">Fewer hops</string>
-    <string name="more_hops">More hops</string>
     <string name="open_profile">Open</string>
-    <string name="centre_here">Centre here</string>
-    <string name="uncentre">Back to your own view</string>
-    <string name="graph_needs_people">Add a few people and the ties between them, and they will show up here.</string>
-    <string name="generations">GEN %1$s</string>
+    <string name="centre_here">Put in the middle</string>
+    <string name="uncentre">Back to you</string>
+    <string name="graph_needs_people">Add a few people and how they are related, and they will be drawn here.</string>
     <string name="fewer_generations">Fewer generations</string>
     <string name="more_generations">More generations</string>
-    <string name="show_photos">Photos</string>
-    <string name="tree_from_here">Tree from here</string>
-    <string name="family_needs_people">Record who someone\'s parents, partner or children are, and the tree draws itself.</string>
+    <string name="tree_from_here">Their family</string>
+    <string name="family_needs_people">Add someone’s parents, partner or children, and the tree draws itself.</string>
 
     <string name="settings">Settings</string>
-    <string name="export_backup">Export a backup</string>
-    <string name="export_backup_hint">One file holding everyone, every tie, every photo and every document, saved wherever you choose, and sealed with a password if you want one.</string>
-    <string name="restore_backup">Restore from a backup</string>
-    <string name="restore_backup_hint">Adds what the file holds to what is already here, matching people by id.</string>
-    <string name="backup_written">Backup written: %1$s.</string>
-    <string name="backup_failed">Could not write the backup.</string>
-    <string name="restore_done">Restored %1$s.</string>
-    <string name="restore_failed">That file did not hold a backup this app can read.</string>
-    <string name="gedcom_export">Export the family tree (GEDCOM)</string>
-    <string name="gedcom_export_hint">Parents, children and couples, as a .ged file that any family-tree app opens. Friends and coworkers are left out.</string>
-    <string name="gedcom_import">Import a family tree (GEDCOM)</string>
+    <string name="export_backup">Save a copy of everything</string>
+    <string name="export_backup_hint">One file with everyone, all the photos and all the files. Keep it somewhere other than this phone.</string>
+    <string name="restore_backup">Put a saved copy back</string>
+    <string name="restore_backup_hint">On a new phone, or after losing something. Nobody here is removed, and the newest version of each person is kept.</string>
+    <string name="backup_written">Copy saved: %1$s.</string>
+    <string name="backup_failed">The copy could not be saved.</string>
+    <string name="restore_done">Put back: %1$s added, %2$s updated, %3$s unchanged.</string>
+    <string name="restore_failed">That file is not a copy this app can read.</string>
+    <string name="gedcom_export">Family tree for other apps (GEDCOM)</string>
+    <string name="gedcom_export_hint">Parents, children and couples, in a file any family-tree app opens. Notes, addresses, jobs and dates of birth go along: think about who you give it to.</string>
+    <string name="gedcom_import">Bring in a family tree (GEDCOM)</string>
     <string name="gedcom_import_hint">Adds the people and ties in a .ged file from another family-tree app. Nobody already here is changed.</string>
     <string name="gedcom_exported">Family tree written: %1$s.</string>
     <string name="gedcom_export_empty">Nobody has a family tie yet, so there is no family tree to write.</string>
@@ -164,39 +150,32 @@
     <string name="gedcom_imported">Added from the family tree: %1$s.</string>
     <string name="gedcom_import_nobody_new">Everyone in that family tree was already here. Any ties missing between them were added.</string>
     <string name="gedcom_import_failed">That file is not a family tree this app can read.</string>
-    <string name="privacy_note">Everything stays on this phone. The app has no internet permission, so it could not send your notes anywhere even if it wanted to.</string>
+    <string name="privacy_note">Everything stays on this phone. The app cannot use the internet: nothing leaves unless you send it yourself.</string>
 
     <!-- The document shelf. -->
     <string name="tab_files">Files</string>
-    <string name="search_documents">Search files</string>
+    <string name="search_documents">Search</string>
     <string name="add_document">Add a file</string>
-    <string name="no_documents_yet">Nothing filed yet.\n\nAdd a photograph, a letter or a certificate with the button below.</string>
+    <string name="no_documents_yet">A place for photos, letters and certificates, and who is in them.</string>
     <string name="no_documents_found">Nothing by that name.</string>
     <string name="untitled_document">Untitled</string>
-    <string name="document_title_hint">Title</string>
-    <string name="document_notes_hint">Notes</string>
-    <string name="document_dated_hint">Dated</string>
-    <string name="drag_to_tag">Drag a box around someone to tag them. Tap a box to adjust it.</string>
+    <string name="drag_to_tag">Draw a box around a face with your finger to say who it is. Tap a box to change it.</string>
     <string name="drag_to_adjust">Drag the box to move it, or a corner to resize it.</string>
     <string name="drag_to_adjust_new">Adjust the box, then say who it is.</string>
-    <string name="done_adjusting">Done</string>
-    <string name="tag_someone">Tag someone</string>
-    <string name="tag_whole_file">Tag someone in this file</string>
+    <string name="tag_someone">Say who it is</string>
+    <string name="tag_whole_file">Add someone who is in it</string>
     <string name="who_is_this">Who is this?</string>
     <string name="tagged_here">In this file</string>
-    <string name="remove_tag">Remove tag</string>
+    <string name="remove_tag">Remove this name</string>
     <string name="open_file">Open</string>
     <string name="cannot_open_file">Nothing on this phone can open that file.</string>
     <string name="delete_document">Delete file</string>
     <string name="use_as_photo">Use as their photo</string>
     <string name="appears_in">Appears in</string>
-    <string name="tag_added">Tagged %1$s.</string>
-    <string name="document_added">Filed %1$s.</string>
     <string name="document_failed">Could not read that file.</string>
-    <string name="export_size_hint">Documents on this phone: %1$s.</string>
 
     <!-- Ties the app works out rather than being told. -->
-    <string name="implied_ties">Follows from what you have recorded</string>
+    <string name="implied_ties">Worked out from the rest</string>
     <string name="implied_through">through %1$s</string>
     <string name="kin_sibling">Sibling</string>
     <string name="kin_half_sibling">Half-sibling</string>
@@ -218,14 +197,10 @@
     <string name="kin_siblings_parent">Sibling\'s parent</string>
 
     <plurals name="tagged_count">
-        <item quantity="one">%1$d person tagged</item>
-        <item quantity="other">%1$d people tagged</item>
+        <item quantity="one">%1$s person in it</item>
+        <item quantity="other">%1$s people in it</item>
     </plurals>
 
-    <plurals name="document_count">
-        <item quantity="one">%1$d file</item>
-        <item quantity="other">%1$d files</item>
-    </plurals>
 
     <plurals name="people_count">
         <item quantity="one">%1$d person</item>
@@ -238,23 +213,19 @@
     <string name="field_location">Location</string>
     <string name="field_description">Description</string>
     <string name="field_date">Date</string>
-    <string name="section_attendees">Attendees</string>
+    <string name="section_attendees">Who was there</string>
     <string name="section_photos">Photos</string>
-    <string name="add_attendee">Add attendee</string>
+    <string name="add_attendee">Add who was there</string>
     <string name="create_and_add_attendee">Create “%1$s” and add them</string>
-    <string name="remove_attendee">Remove attendee</string>
     <string name="add_photo">Add photos</string>
     <string name="remove_photo">Remove photo</string>
     <string name="delete_event">Delete event</string>
-    <string name="delete_event_body">Who was there goes with it; its photos stay in Files. This cannot be undone.</string>
-    <string name="no_events_yet">Nothing planned yet.\n\nAdd an event with the button below.</string>
+    <string name="delete_event_body">Its photos stay in Files. You can take it back just after.</string>
+    <string name="no_events_yet">No events yet. A wedding, a trip, a party: the button below adds one.</string>
     <string name="no_events_for_person">Not part of any events yet.</string>
     <string name="untitled_event">Untitled event</string>
 
     <!-- Gender: optional, and only there for the words that depend on it. -->
-    <string name="field_gender">Gender</string>
-    <string name="field_gender_hint">Used for words like father or aunt, and for ibn and bint in Arabic.</string>
-    <string name="gender_unknown">Not said</string>
     <string name="gender_man">Man</string>
     <string name="gender_woman">Woman</string>
 
@@ -370,8 +341,8 @@
     <string name="kin_cousin_f_maternal_aunt">@string/kin_cousin_f</string>
 
     <!-- Dates and events, round two. -->
-    <string name="date_circa">circa %1$s</string>
-    <string name="date_reads_as">Reads as %1$s</string>
+    <string name="date_circa">about %1$s</string>
+    <string name="date_reads_as">Understood: %1$s</string>
     <string name="field_event_kind">Kind of occasion</string>
     <string name="no_events_found">No event matches that.</string>
     <string name="open_photo">Open photo</string>
@@ -446,11 +417,8 @@
     <string name="kind_works_for">Works for them</string>
     <string name="kind_works_for_m">@string/kind_works_for</string>
     <string name="kind_works_for_f">@string/kind_works_for</string>
-    <string name="kind_twin">Twins</string>
     <!-- "Hamza is: father · mother". -->
-    <string name="gender_of">%1$s is</string>
     <!-- The whole sentence the choices add up to: "Hamza is the father of …". -->
-    <string name="relationship_reads">%1$s %2$s…</string>
 
     <!-- Setting everyone's gender in one place. -->
     <string name="genders_title">Men and women</string>
@@ -467,7 +435,7 @@
     <string name="field_arabic_last_name">Family name in Arabic script</string>
 
     <!-- Event photos, filed. -->
-    <string name="event_photos_hint">Tap a photo to tag who is in it - they are marked present too. Hold one to take it off the event.</string>
+    <string name="event_photos_hint">Tap a photo to say who is in it. Press and hold to take it off the event.</string>
     <string name="in_events">Photo of</string>
     <string name="remove_from_event">Remove from the event</string>
     <string name="remove_from_event_title">Take this photo off the event?</string>
@@ -494,17 +462,17 @@
     </plurals>
 
     <!-- The timeline. -->
-    <string name="timeline">Timeline</string>
-    <string name="timeline_of">%1$s, in order</string>
+    <string name="timeline">All dates</string>
+    <string name="timeline_of">Dates of %1$s</string>
     <string name="timeline_empty">Nothing dated yet. Births, deaths, events and the start of a marriage all land here once they have a date.</string>
     <string name="timeline_born">%1$s born</string>
     <string name="timeline_died">%1$s died</string>
     <string name="timeline_tie_began">%1$s and %2$s: %3$s</string>
-    <string name="timeline_tie_ended">%1$s and %2$s: ended</string>
+    <string name="timeline_tie_ended">%1$s and %2$s: separated</string>
 
     <!-- The app lock: the phone's own fingerprint, face or screen lock. -->
     <string name="lock_app">App lock</string>
-    <string name="lock_app_hint">Opening the app asks for the phone\'s fingerprint, face or screen lock, and its pages stay out of the recent-apps preview.</string>
+    <string name="lock_app_hint">To open the app, use the phone’s fingerprint, face or code. Its pages do not show among the recent apps.</string>
     <string name="lock_after">Lock again</string>
     <string name="lock_after_now">As soon as you leave the app</string>
     <plurals name="lock_after_minutes">
@@ -520,8 +488,8 @@
     <string name="unlock_title">Unlock Social Graph</string>
 
     <!-- Backups sealed with a password. -->
-    <string name="backup_password_title">Seal it with a password?</string>
-    <string name="backup_password_hint">Leave it empty for a plain zip. With a password, nobody can open the file without it, and nothing can recover a forgotten one.</string>
+    <string name="backup_password_title">Protect it with a password?</string>
+    <string name="backup_password_hint">You can leave this empty. With a password, nobody can open the copy without it - and if you forget it, nobody can find it for you.</string>
     <string name="field_password">Password</string>
     <string name="field_password_again">The same again</string>
     <plurals name="password_too_short">
@@ -529,14 +497,14 @@
         <item quantity="other">At least %1$s characters</item>
     </plurals>
     <string name="passwords_differ">The two are not the same.</string>
-    <string name="export_plain">Export without a password</string>
-    <string name="export_sealed">Export with this password</string>
+    <string name="export_plain">Save without a password</string>
+    <string name="export_sealed">Save with this password</string>
     <string name="show_password">Show the password</string>
     <string name="hide_password">Hide the password</string>
-    <string name="restore_password_title">This backup is sealed</string>
+    <string name="restore_password_title">This file has a password</string>
     <string name="restore_wrong_password">That password does not open it.</string>
     <string name="open_backup">Open</string>
-    <string name="restore_damaged">This backup has been cut short or changed since it was sealed, so it was not restored.</string>
+    <string name="restore_damaged">This file is damaged: it was cut short or changed. Nothing was added.</string>
 
     <!-- Suggesting people to add from the phone's contacts. -->
     <string name="contacts_suggest">Suggestions from your contacts</string>
@@ -547,8 +515,7 @@
     <string name="contacts_search">Search contacts</string>
     <string name="contacts_none_left">Everyone in your contacts is already here.</string>
     <string name="contacts_none_found">No contact matches.</string>
-    <string name="contact_add">Add</string>
-    <string name="contact_hide">Don\'t suggest again</string>
+    <string name="contact_hide">Do not suggest %1$s again</string>
     <string name="contacts_added">%1$s is in the app now</string>
     <string name="contact_open_person">Open</string>
     <plurals name="contacts_hidden">
@@ -558,7 +525,7 @@
 
     <!-- Important dates: the Calendar tab, a person's own dates, the dates of a tie. -->
     <string name="tab_calendar">Calendar</string>
-    <string name="search_calendar">Search dates and events</string>
+    <string name="search_calendar">Search</string>
     <string name="calendar_coming_up">Coming up</string>
     <string name="calendar_nothing">Nothing coming up yet. Birthdays, wedding days and the dates you add on someone\'s page will show here.</string>
     <string name="calendar_nothing_found">No date matches that.</string>
@@ -582,7 +549,7 @@
         <item quantity="one">%1$s year ago</item>
         <item quantity="other">%1$s years ago</item>
     </plurals>
-    <string name="personal_info_empty">Nothing else recorded yet. The pencil at the top adds a nickname, a birth date, an address and more.</string>
+    <string name="personal_info_empty">Nothing else yet. “Edit” adds a nickname, a date of birth, an address and more.</string>
     <string name="person_dates_title">Important dates</string>
     <string name="add_person_date">Add a date</string>
     <string name="edit_person_date">Change this date</string>
@@ -612,4 +579,243 @@
         <item>Sat</item>
         <item>Sun</item>
     </string-array>
+    <string name="date_unreadable">Not understood. Try 12/03/1974 (day first), March 1974 or 1974</string>
+
+    <!-- Audit prototypes, Dec 2026 -->
+    <string name="connection_none">No link between you written down</string>
+    <string name="connection_you">You</string>
+    <string name="connection_step">%1$s (%2$s)</string>
+    <string name="gaps_title">Questions</string>
+    <string name="gaps_done">No more questions. Thank you!</string>
+    <string name="gaps_skip">Later</string>
+    <string name="gaps_next">Save and next</string>
+    <string name="gap_birthday">When were they born?</string>
+    <string name="gap_two_me">Both this person and %1$s are marked “This is me”.</string>
+    <string name="gap_died_before_born">Recorded as dying before being born.</string>
+    <string name="gap_parent_and_child">Recorded both as the parent of %1$s and as their child.</string>
+    <string name="gap_parent_too_young">Would have been under 12, or not yet born, when their child %1$s was born.</string>
+    <string name="gap_impossible_date">One of their dates cannot exist.</string>
+    <string name="gaps_birthdays">%1$s birthdays known out of %2$s</string>
+    <string name="gaps_fill">Answer</string>
+    <string name="backup_never">No copy saved yet</string>
+    <string name="backup_today">Last copy: today</string>
+    <string name="backup_later">Later</string>
+    <string name="backup_now">Save a copy</string>
+    <plurals name="gaps_left">
+        <item quantity="one">%1$s question</item>
+        <item quantity="other">%1$s questions</item>
+    </plurals>
+    <plurals name="backup_days">
+        <item quantity="one">Last copy %1$s day ago</item>
+        <item quantity="other">Last copy %1$s days ago</item>
+    </plurals>
+    <plurals name="backup_changed">
+        <item quantity="one">%1$s change since</item>
+        <item quantity="other">%1$s changes since</item>
+    </plurals>
+
+    <!-- The swarm, Dec 2026: undo, sending and receiving a part, plainer words -->
+    <string name="undo">Undo</string>
+
+    <!-- The swarm, Dec 2026 -->
+    <string name="removed_person">%1$s deleted</string>
+    <string name="removed_tie">Tie with %1$s removed</string>
+    <string name="removed_named">Removed: %1$s</string>
+    <string name="remove_named">Remove %1$s</string>
+    <string name="photo_removed">Photo taken off the event</string>
+    <string name="event_removed">Event deleted</string>
+    <string name="document_removed">File deleted</string>
+    <string name="folded">%1$s is one person now</string>
+    <string name="tie_not_possible">Nothing added: %1$s already has this tie, or someone would become their own ancestor.</string>
+    <string name="open_with">Open with Social Graph</string>
+    <string name="restore_not_done">That did not work. Nothing here was changed.</string>
+    <string name="safety_done">Back to how it was: %1$s.</string>
+    <string name="add">Add</string>
+    <string name="done">Done</string>
+    <string name="edit">Edit</string>
+    <string name="discard">Leave without saving</string>
+    <string name="more_actions">More</string>
+    <string name="add_named">Add %1$s</string>
+    <string name="clear_search">Clear the search</string>
+    <string name="go_to_letter">Go to a letter</string>
+    <string name="born_in">born in %1$s</string>
+    <string name="about_child_of">Child of %1$s</string>
+    <string name="about_son_of">Son of %1$s</string>
+    <string name="about_daughter_of">Daughter of %1$s</string>
+    <string name="about_married">Married to %1$s</string>
+    <string name="about_married_m">Married to %1$s</string>
+    <string name="about_married_f">Married to %1$s</string>
+    <string name="about_with">Together with %1$s</string>
+    <string name="about_engaged">Engaged to %1$s</string>
+    <string name="about_engaged_m">Engaged to %1$s</string>
+    <string name="about_engaged_f">Engaged to %1$s</string>
+    <string name="about_widowed">Was married to %1$s, who has died</string>
+    <string name="about_widowed_m">Widower of %1$s</string>
+    <string name="about_widowed_f">Widow of %1$s</string>
+    <string name="about_children">Children: %1$s</string>
+    <string name="about_you">This is you</string>
+    <string name="about_your">Your %1$s</string>
+    <string name="about_through">%1$s of %2$s</string>
+    <string name="about_through_your">%1$s, your %2$s</string>
+    <string name="about_show_way">Show how you are linked</string>
+    <string name="list_comma">,\u0020</string>
+    <string name="start_hint">Welcome. Start with yourself, then add your parents, your children, your friends.</string>
+    <string name="start_your_name">Your first name</string>
+    <string name="start_your_family_name">Your family name</string>
+    <string name="start_me">This is me</string>
+    <string name="start_received">Open a file I was sent</string>
+    <string name="start_contacts">Choose from my contacts</string>
+    <string name="field_first_name">First name</string>
+    <string name="field_birth_date">Date of birth</string>
+    <string name="field_death_date">Date of death</string>
+    <string name="more_details">More: nickname, address, notes…</string>
+    <string name="delete_person">Delete this person</string>
+    <string name="leave_form_title">Keep what you wrote?</string>
+    <string name="leave_form_cannot_save">A first name is needed before it can be saved, and dates the app understands.</string>
+    <string name="keep_editing">Keep writing</string>
+    <string name="add_family">Add a relative</string>
+    <string name="add_family_of">Who to add for %1$s?</string>
+    <string name="kin_of">%2$s’s %1$s</string>
+    <string name="add_as_kin">Add %1$s as %3$s’s %2$s</string>
+    <string name="kin_more">More</string>
+    <string name="their_name">Their name</string>
+    <string name="already_in_app">Already here - tap the right one</string>
+    <string name="kin_husband">Husband</string>
+    <string name="kin_wife">Wife</string>
+    <string name="kin_partner">Partner</string>
+    <string name="kin_fiance">Fiancé(e)</string>
+    <string name="kin_ex">Ex</string>
+    <string name="kin_late_spouse">Late husband or wife</string>
+    <string name="kin_twin">Twin</string>
+    <string name="kin_boss">Boss</string>
+    <string name="kin_employee">Employee</string>
+    <string name="kin_other">Other tie</string>
+    <string name="add_section">Add a section</string>
+    <string name="see_photo">See the photo</string>
+    <string name="next_birthday">birthday %1$s</string>
+    <string name="write_notes">Write something about them</string>
+    <string name="send_their_family">Send their family</string>
+    <string name="show_in_tree">See on the family tree</string>
+    <string name="show_in_graph">See on the network</string>
+    <string name="zoom_in">Bigger</string>
+    <string name="zoom_out">Smaller</string>
+    <string name="as_list">List</string>
+    <string name="as_drawing">Drawing</string>
+    <string name="send_part">Send</string>
+    <string name="family_of">Family of %1$s</string>
+    <string name="tree_described">Family tree of %1$s, %2$s people. “List” shows it as text.</string>
+    <string name="network_described">Network around %1$s, %2$s people. “List” shows it as text.</string>
+    <string name="outline_same">%1$s’s generation</string>
+    <string name="outline_parents">Parents, uncles and aunts</string>
+    <string name="outline_grandparents">Grandparents</string>
+    <string name="outline_children">Children, nephews and nieces</string>
+    <string name="outline_grandchildren">Grandchildren</string>
+    <string name="outline_direct">Close to %1$s</string>
+    <string name="fewer_people">Show fewer people</string>
+    <string name="more_people">Show more people</string>
+    <string name="send_who">Who?</string>
+    <string name="reach_on_screen">Everyone on the drawing</string>
+    <string name="reach_alone">Only %1$s</string>
+    <string name="reach_close">%1$s and close family</string>
+    <string name="reach_descendants">%1$s, children, grandchildren…</string>
+    <string name="reach_relatives">The whole family of %1$s</string>
+    <string name="send_see_names">See the names, or leave some out</string>
+    <string name="send_everyone">Everyone</string>
+    <string name="send_along">Along with their names</string>
+    <string name="along_photos">Their photos</string>
+    <string name="along_birthdays">Birthdays and wedding dates</string>
+    <string name="along_birthdays_hint">Off: only for people who have died</string>
+    <string name="along_places">Addresses and jobs</string>
+    <string name="along_notes">Notes and nicknames</string>
+    <string name="along_notes_hint">What you wrote about them, for others to read</string>
+    <string name="send_hint">Files, events and phone contacts never go along. The person who gets it opens it with this app, or you can send a picture anyone can see.</string>
+    <string name="send_as_picture">Send as a picture</string>
+    <string name="send_failed">It could not be sent.</string>
+    <string name="picture_file_name">family</string>
+    <string name="receive_title">A file you were sent</string>
+    <string name="receive_done_title">Added</string>
+    <string name="receive_hint">Nothing is added until you press the button. What you have already written is never changed.</string>
+    <string name="receive_side_theirs">In the file</string>
+    <string name="receive_side_mine">Already here</string>
+    <string name="same_person">The same person</string>
+    <string name="someone_else">Someone else with that name</string>
+    <string name="receive_fill_in">Fill in what is missing</string>
+    <string name="receive_nothing_new">You already had all of it.</string>
+    <string name="receive_taken_back">Taken back. Everything is as it was.</string>
+    <string name="receive_who">Who came</string>
+    <string name="which_is_you">Which one is you? Tap your name.</string>
+    <string name="receive_failed">This is not a file this app can read. Ask for it to be sent again.</string>
+    <string name="receive_too_new">This file comes from a newer version of the app. Update the app, then try again.</string>
+    <string name="receive_too_big">This file is too big to open from here. If it is your own saved copy, go to Settings, “Put a saved copy back”.</string>
+    <string name="settings_app">The app</string>
+    <string name="settings_copy">Keep it safe</string>
+    <string name="settings_share">Other people, other apps</string>
+    <string name="settings_lock">Privacy</string>
+    <string name="go_back">Go back in time</string>
+    <string name="go_back_hint">To how everything was just before a file came in, on %1$s.</string>
+    <string name="go_back_body">Everything you did since then goes too.</string>
+    <string name="go_back_yes">Go back</string>
+    <string name="open_sent">Open a file someone sent</string>
+    <string name="open_sent_hint">Part of a family, sent from this app on another phone. To send yours, use “Send” on the family tree.</string>
+    <string name="gaps_never">Do not ask again</string>
+    <string name="gaps_nobody_knows">Nobody knows - do not ask again</string>
+    <string name="gap_same_person">Is this the same person twice?</string>
+    <string name="same_person_fold">Same person: keep one page</string>
+    <string name="two_people">Two different people</string>
+    <string name="name_and_notes">Title and notes</string>
+    <plurals name="backup_missing_files">
+        <item quantity="one">%1$s photo or file could not be read and is not in it.</item>
+        <item quantity="other">%1$s photos or files could not be read and are not in it.</item>
+    </plurals>
+    <plurals name="generations">
+        <item quantity="one">%1$s generation</item>
+        <item quantity="other">%1$s generations</item>
+    </plurals>
+    <plurals name="outline_before">
+        <item quantity="one">%1$s generation before</item>
+        <item quantity="other">%1$s generations before</item>
+    </plurals>
+    <plurals name="outline_after">
+        <item quantity="one">%1$s generation after</item>
+        <item quantity="other">%1$s generations after</item>
+    </plurals>
+    <plurals name="send_people">
+        <item quantity="one">Send %1$s person</item>
+        <item quantity="other">Send %1$s people</item>
+    </plurals>
+    <plurals name="receive_add">
+        <item quantity="one">Add %1$s person</item>
+        <item quantity="other">Add %1$s people</item>
+    </plurals>
+    <plurals name="receive_added">
+        <item quantity="one">%1$s person added.</item>
+        <item quantity="other">%1$s people added.</item>
+    </plurals>
+    <plurals name="receive_filled">
+        <item quantity="one">%1$s person already here was completed.</item>
+        <item quantity="other">%1$s people already here were completed.</item>
+    </plurals>
+    <plurals name="receive_answer_first">
+        <item quantity="one">Answer the question first</item>
+        <item quantity="other">Answer the %1$s questions first</item>
+    </plurals>
+    <plurals name="receive_same">
+        <item quantity="one">Is this the same person?</item>
+        <item quantity="other">%1$s questions: is this the same person?</item>
+    </plurals>
+    <plurals name="receive_new">
+        <item quantity="one">%1$s new person</item>
+        <item quantity="other">%1$s new people</item>
+    </plurals>
+    <plurals name="receive_here">
+        <item quantity="one">%1$s person you already have</item>
+        <item quantity="other">%1$s people you already have</item>
+    </plurals>
+    <string name="outline_circle">Circle %1$s</string>
+    <plurals name="circles">
+        <item quantity="one">%1$s circle</item>
+        <item quantity="other">%1$s circles</item>
+    </plurals>
+    <string name="the_past">The past</string>
+    <string name="who_is_in_it">Who is in it?</string>
 </resources>

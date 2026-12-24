@@ -22,10 +22,13 @@ private val CyanDeep = Color(0xFF17414F)
 private val CyanPale = Color(0xFFA8E4F0)
 private val Readout = Color(0xFFD7E3EB)
 private val ReadoutDim = Color(0xFF93A9B8)
-private val Rule = Color(0xFF35495A)
-private val RuleFaint = Color(0xFF263644)
+/** Borders of things that can be touched and the lines between people: 3:1 at least on every ground here. */
+private val Rule = Color(0xFF6F8799)
+
+/** Lines that only divide. */
+private val RuleFaint = Color(0xFF3A4E5E)
 private val Amber = Color(0xFFE3A344)
-private val Alert = Color(0xFFD9534F)
+private val Alert = Color(0xFFE8746F)
 
 internal val DarkColors = darkColorScheme(
     primary = Cyan,
@@ -95,7 +98,7 @@ internal val LightColors = lightColorScheme(
     inverseSurface = Color(0xFF2C3C49),
     inverseOnSurface = Color(0xFFEDF1F4),
     inversePrimary = Cyan,
-    outline = Color(0xFF7B8D9B),
-    outlineVariant = Color(0xFFC3CFD8),
+    outline = Color(0xFF5F7283),
+    outlineVariant = Color(0xFFB4C2CC),
     scrim = Color(0xFF000000),
 )

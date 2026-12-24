@@ -8,8 +8,8 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,38 +26,36 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.OpenInNew
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
@@ -67,8 +65,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.TextMeasurer
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
@@ -78,18 +76,20 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.hamzatadlaoui.socialgraph.R
-import io.github.hamzatadlaoui.socialgraph.ui.events.displayTitle
-import io.github.hamzatadlaoui.socialgraph.ui.events.icon
-import io.github.hamzatadlaoui.socialgraph.ui.LocalArabicNames
-import io.github.hamzatadlaoui.socialgraph.ui.name
-import io.github.hamzatadlaoui.socialgraph.ui.firstName
 import io.github.hamzatadlaoui.socialgraph.data.DocumentStore
 import io.github.hamzatadlaoui.socialgraph.data.PhotoStore
 import io.github.hamzatadlaoui.socialgraph.model.Corner
 import io.github.hamzatadlaoui.socialgraph.model.CropBox
 import io.github.hamzatadlaoui.socialgraph.ui.Avatar
+import io.github.hamzatadlaoui.socialgraph.ui.BigButton
 import io.github.hamzatadlaoui.socialgraph.ui.FittedPicture
+import io.github.hamzatadlaoui.socialgraph.ui.LocalArabicNames
+import io.github.hamzatadlaoui.socialgraph.ui.SectionHeading
+import io.github.hamzatadlaoui.socialgraph.ui.TitleBar
 import io.github.hamzatadlaoui.socialgraph.ui.drawBrackets
+import io.github.hamzatadlaoui.socialgraph.ui.events.displayTitle
+import io.github.hamzatadlaoui.socialgraph.ui.events.icon
+import io.github.hamzatadlaoui.socialgraph.ui.name
 import io.github.hamzatadlaoui.socialgraph.ui.theme.Mono
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -103,7 +103,6 @@ import kotlinx.coroutines.withContext
  * Everything that is not a picture is tagged as a whole instead, which is the
  * only sensible thing to say about a PDF or a recording.
  */
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun DocumentScreen(
     viewModel: DocumentViewModel,
@@ -118,7 +117,8 @@ fun DocumentScreen(
     val events by viewModel.events.collectAsStateWithLifecycle()
     val draft by viewModel.draft.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    var confirmDelete by remember { mutableStateOf(false) }
+    var confirmDelete by rememberSaveable { mutableStateOf(false) }
+    var editing by rememberSaveable { mutableStateOf(false) }
     var picking by remember { mutableStateOf(false) }
     val document = state.document
 
@@ -126,31 +126,11 @@ fun DocumentScreen(
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = {
-                    Text(
-                        text = document?.label?.ifBlank { stringResource(R.string.untitled_document) }
-                            ?: "",
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back))
-                    }
-                },
-                actions = {
-                    IconButton(onClick = {
-                        open(context, files, document?.fileName, document?.mimeType, cannotOpen)
-                    }) {
-                        Icon(Icons.Default.OpenInNew, stringResource(R.string.open_file))
-                    }
-                    IconButton(onClick = { confirmDelete = true }) {
-                        Icon(Icons.Default.Delete, stringResource(R.string.delete_document))
-                    }
-                },
-            )
+            TitleBar(document?.label?.ifBlank { stringResource(R.string.untitled_document) }.orEmpty(), onBack = onBack) {
+                IconButton(onClick = { confirmDelete = true }) {
+                    Icon(Icons.Default.Delete, stringResource(R.string.delete_document))
+                }
+            }
         },
     ) { padding ->
         if (document == null) {
@@ -201,42 +181,54 @@ fun DocumentScreen(
             } else {
                 NonImage(document.mimeType, document.originalName, document.sizeBytes)
             }
+            if (document.notes.isNotBlank()) {
+                Text(document.notes, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(16.dp))
+            }
 
-            HorizontalDivider()
-
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.fillMaxWidth().padding(16.dp),
-            ) {
-                Text(
-                    text = pluralStringResource(
-                        R.plurals.tagged_count,
-                        state.tagged.size,
-                        state.tagged.size,
-                    ),
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.weight(1f),
-                )
-                OutlinedButton(onClick = { viewModel.tagWhole(); picking = true }) {
-                    Icon(Icons.Default.PersonAdd, null, modifier = Modifier.size(18.dp))
-                    Text(
-                        text = stringResource(R.string.tag_whole_file),
-                        modifier = Modifier.padding(start = 8.dp),
-                    )
+            SectionHeading(
+                if (state.tagged.isEmpty()) {
+                    stringResource(R.string.who_is_in_it)
+                } else {
+                    pluralStringResource(R.plurals.tagged_count, state.tagged.size, state.tagged.size)
+                },
+            )
+            for (tagged in state.tagged) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { onOpenPerson(tagged.person.id) }
+                        .padding(start = 16.dp, top = 6.dp, bottom = 6.dp),
+                ) {
+                    Avatar(tagged.person.name(), tagged.person.photo, photos, size = 44.dp)
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(tagged.person.name(), style = MaterialTheme.typography.titleMedium)
+                        if (tagged.tag.whole) {
+                            Text(
+                                text = stringResource(R.string.tagged_here),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                    IconButton(onClick = { viewModel.untag(tagged.tag.id) }) {
+                        Icon(Icons.Default.Close, stringResource(R.string.remove_named, tagged.person.name()))
+                    }
                 }
             }
+            BigButton(
+                text = stringResource(R.string.tag_whole_file),
+                icon = Icons.Default.PersonAdd,
+                quiet = true,
+                modifier = Modifier.padding(16.dp),
+                onClick = { viewModel.tagWhole(); picking = true },
+            )
 
             // The other end of an event photo: which events this is a picture
             // of, and a way to take it off one without throwing it away.
             if (events.isNotEmpty()) {
-                HorizontalDivider()
-                Text(
-                    text = stringResource(R.string.in_events),
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp),
-                )
+                SectionHeading(stringResource(R.string.in_events))
                 for (event in events) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -253,32 +245,36 @@ fun DocumentScreen(
                         }
                     }
                 }
-                HorizontalDivider()
             }
 
-            for (tagged in state.tagged) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(16.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { onOpenPerson(tagged.person.id) }
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
-                ) {
-                    Avatar(tagged.person.firstName(), tagged.person.photo, photos, size = 40.dp)
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(tagged.person.name(), style = MaterialTheme.typography.bodyLarge)
-                        if (tagged.tag.whole) {
-                            Text(
-                                text = stringResource(R.string.tagged_here),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
-                }
+            HorizontalDivider()
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(16.dp)) {
+                BigButton(
+                    text = stringResource(R.string.open_file),
+                    icon = Icons.AutoMirrored.Filled.OpenInNew,
+                    quiet = true,
+                    onClick = { open(context, files, document.fileName, document.mimeType, cannotOpen) },
+                )
+                BigButton(
+                    text = stringResource(R.string.name_and_notes),
+                    icon = Icons.Default.Edit,
+                    quiet = true,
+                    onClick = { editing = true },
+                )
             }
         }
+    }
+
+    if (editing && document != null) {
+        DetailsDialog(
+            title = document.title,
+            notes = document.notes,
+            onSave = { title, notes ->
+                editing = false
+                viewModel.updateDetails(title, notes)
+            },
+            onDismiss = { editing = false },
+        )
     }
 
     // Putting a name to whichever box is open.
@@ -304,11 +300,43 @@ fun DocumentScreen(
             },
             dismissButton = {
                 TextButton(onClick = { confirmDelete = false }) {
-                    Text(stringResource(android.R.string.cancel))
+                    Text(stringResource(R.string.cancel))
                 }
             },
         )
     }
+}
+
+/** What this is, in one's own words: "Mum's birth certificate" rather than IMG_2041. */
+@Composable
+private fun DetailsDialog(title: String, notes: String, onSave: (String, String) -> Unit, onDismiss: () -> Unit) {
+    var newTitle by rememberSaveable { mutableStateOf(title) }
+    var newNotes by rememberSaveable { mutableStateOf(notes) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.name_and_notes)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                OutlinedTextField(
+                    value = newTitle,
+                    onValueChange = { newTitle = it },
+                    label = { Text(stringResource(R.string.field_title)) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                OutlinedTextField(
+                    value = newNotes,
+                    onValueChange = { newNotes = it },
+                    label = { Text(stringResource(R.string.field_notes)) },
+                    minLines = 3,
+                    maxLines = 6,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        },
+        confirmButton = { TextButton(onClick = { onSave(newTitle, newNotes) }) { Text(stringResource(R.string.save)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+    )
 }
 
 /** What the finger took hold of when the drag began. */
@@ -510,9 +538,6 @@ private fun corners(box: Rect) = listOf(
     box.bottomRight,
 )
 
-private fun near(at: Offset, corner: Offset, reach: Float): Boolean =
-    kotlin.math.abs(at.x - corner.x) <= reach && kotlin.math.abs(at.y - corner.y) <= reach
-
 /** The name on a small plate under its box, so an edge cannot swallow it. */
 private fun DrawScope.drawLabel(
     measurer: TextMeasurer,
@@ -523,7 +548,7 @@ private fun DrawScope.drawLabel(
 ) {
     val laid = measurer.measure(
         text = name,
-        style = TextStyle(fontFamily = Mono, fontSize = 11.sp, color = colour),
+        style = TextStyle(fontFamily = Mono, fontSize = 13.sp, color = colour),
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
     )
@@ -566,7 +591,7 @@ private fun PersonPicker(
     onPick: (String) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    var term by remember { mutableStateOf("") }
+    var term by rememberSaveable { mutableStateOf("") }
     val shown = remember(term, people) {
         if (term.isBlank()) people else people.filter { it.answersTo(term) }
     }
@@ -593,7 +618,7 @@ private fun PersonPicker(
                                 .clickable { onPick(person.id) }
                                 .padding(vertical = 8.dp),
                         ) {
-                            Avatar(person.firstName(), person.photo, photos, size = 36.dp)
+                            Avatar(person.name(), person.photo, photos, size = 40.dp)
                             Text(person.name(), style = MaterialTheme.typography.bodyLarge)
                         }
                     }
@@ -601,7 +626,7 @@ private fun PersonPicker(
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(android.R.string.cancel)) }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
         },
     )
 }
@@ -652,7 +677,7 @@ private fun EditingBar(
                 }
             }
             TextButton(onClick = onRemove) { Text(stringResource(R.string.remove_tag)) }
-            TextButton(onClick = onDone) { Text(stringResource(R.string.done_adjusting)) }
+            TextButton(onClick = onDone) { Text(stringResource(R.string.done)) }
         }
     }
 }
@@ -690,7 +715,7 @@ private const val LARGE = 1400
 private const val PICTURE_SHARE = 0.6f
 
 /** The corner squares: big enough to see, small enough not to cover the face. */
-private val HANDLE = 12.dp
+private val HANDLE = 16.dp
 
 /** How close a finger has to land to count as taking hold of a corner. */
 private val REACH = 28.dp

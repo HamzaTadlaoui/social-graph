@@ -5,6 +5,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
@@ -14,9 +16,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import io.github.hamzatadlaoui.socialgraph.R
-import io.github.hamzatadlaoui.socialgraph.model.FuzzyDate
+import io.github.hamzatadlaoui.socialgraph.model.TypedDate
 import io.github.hamzatadlaoui.socialgraph.ui.display
 
 /** "Every year": whether a date comes back on the Calendar each year. The whole row toggles it. */
@@ -47,22 +50,32 @@ fun YearlySwitch(checked: Boolean, onChange: (Boolean) -> Unit, modifier: Modifi
  * a slip shows at once rather than on the Calendar later.
  */
 @Composable
-fun FuzzyDateField(value: String, onChange: (String) -> Unit, label: String, modifier: Modifier = Modifier) {
-    val parsed = FuzzyDate.parse(value)
+fun FuzzyDateField(
+    value: String,
+    onChange: (String) -> Unit,
+    label: String,
+    modifier: Modifier = Modifier,
+    /** What the keyboard's own "done" does, where there is a next thing to go to. */
+    onDone: (() -> Unit)? = null,
+) {
+    val read = TypedDate.read(value)
     OutlinedTextField(
         value = value,
         onValueChange = onChange,
         label = { Text(label) },
         supportingText = {
             Text(
-                if (parsed.isKnown) {
-                    stringResource(R.string.date_reads_as, parsed.display())
-                } else {
-                    stringResource(R.string.field_born_hint)
+                when (read) {
+                    is TypedDate.Read -> stringResource(R.string.date_reads_as, read.date.display())
+                    TypedDate.Unreadable -> stringResource(R.string.date_unreadable)
+                    TypedDate.Blank -> stringResource(R.string.field_born_hint)
                 },
             )
         },
+        isError = read == TypedDate.Unreadable,
         singleLine = true,
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+        keyboardActions = KeyboardActions(onDone = onDone?.let { done -> { done() } }),
         modifier = modifier.fillMaxWidth(),
     )
 }

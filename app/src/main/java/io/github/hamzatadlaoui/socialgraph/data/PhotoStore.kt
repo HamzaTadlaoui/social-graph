@@ -27,7 +27,8 @@ class PhotoStore(context: Context) {
     private val app = context.applicationContext
     private val root = File(app.filesDir, PHOTOS)
 
-    fun file(name: String): File = File(root, name)
+    /** Only ever a file in this folder, whatever [name] says; see [FileName]. */
+    fun file(name: String): File = File(root, FileName.plain(name))
 
     /** Copies a picked photo in, handing back the name to store on the person. */
     fun save(uri: Uri): String? {

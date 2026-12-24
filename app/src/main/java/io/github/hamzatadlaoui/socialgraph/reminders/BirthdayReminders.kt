@@ -88,18 +88,22 @@ object BirthdayReminders {
             within = 0,
         )
 
-        prefs.edit { putLong(KEY_LAST, today.epochDay) }
-        if (todays.isNotEmpty()) post(context, todays, people.associateBy { it.id })
+        // Only a reminder that was really shown is done for the day: with
+        // notifications switched off, turning them on at noon still says so.
+        if (todays.isEmpty() || post(context, todays, people.associateBy { it.id })) {
+            prefs.edit { putLong(KEY_LAST, today.epochDay) }
+        }
     }
 
-    private fun post(context: Context, todays: List<Occasion>, people: Map<String, PersonEntity>) {
+    /** False when the phone would not show it. */
+    private fun post(context: Context, todays: List<Occasion>, people: Map<String, PersonEntity>): Boolean {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) {
-            return
+            return false
         }
         val manager = NotificationManagerCompat.from(context)
-        if (!manager.areNotificationsEnabled()) return
+        if (!manager.areNotificationsEnabled()) return false
 
         // In the language picked in Settings, which before Android 13 only
         // the app's own screens know about.
@@ -158,10 +162,12 @@ object BirthdayReminders {
             )
         }
 
-        try {
+        return try {
             manager.notify(NOTIFICATION, builder.build())
+            true
         } catch (e: SecurityException) {
             // The permission was taken back between the check and now.
+            false
         }
     }
 

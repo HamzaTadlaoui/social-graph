@@ -1,33 +1,53 @@
 package io.github.hamzatadlaoui.socialgraph.ui
 
+import android.net.Uri
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountTree
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.Hub
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.res.booleanResource
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.booleanResource
 import androidx.compose.ui.res.stringResource
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.lifecycle.viewmodel.initializer
-import androidx.lifecycle.viewmodel.viewModelFactory
-import androidx.navigation.NavDestination.Companion.hierarchy
+import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
@@ -51,6 +71,8 @@ import io.github.hamzatadlaoui.socialgraph.ui.events.EventsScreen
 import io.github.hamzatadlaoui.socialgraph.ui.events.EventsViewModel
 import io.github.hamzatadlaoui.socialgraph.ui.family.FamilyScreen
 import io.github.hamzatadlaoui.socialgraph.ui.family.FamilyViewModel
+import io.github.hamzatadlaoui.socialgraph.ui.gaps.GapsScreen
+import io.github.hamzatadlaoui.socialgraph.ui.gaps.GapsViewModel
 import io.github.hamzatadlaoui.socialgraph.ui.graph.GraphScreen
 import io.github.hamzatadlaoui.socialgraph.ui.graph.GraphViewModel
 import io.github.hamzatadlaoui.socialgraph.ui.people.GendersScreen
@@ -65,6 +87,11 @@ import io.github.hamzatadlaoui.socialgraph.ui.person.PersonProfileScreen
 import io.github.hamzatadlaoui.socialgraph.ui.person.PersonProfileViewModel
 import io.github.hamzatadlaoui.socialgraph.ui.settings.SettingsScreen
 import io.github.hamzatadlaoui.socialgraph.ui.settings.SettingsViewModel
+import io.github.hamzatadlaoui.socialgraph.ui.share.ReceiveScreen
+import io.github.hamzatadlaoui.socialgraph.ui.share.ReceiveViewModel
+import io.github.hamzatadlaoui.socialgraph.ui.share.SendScreen
+import io.github.hamzatadlaoui.socialgraph.ui.share.SendViewModel
+import io.github.hamzatadlaoui.socialgraph.ui.theme.Condensed
 import io.github.hamzatadlaoui.socialgraph.ui.timeline.TimelineScreen
 import io.github.hamzatadlaoui.socialgraph.ui.timeline.TimelineViewModel
 
@@ -75,9 +102,7 @@ private object Routes {
     const val FILES = "files"
     const val EVENTS = "events"
     const val EVENT = "event"
-    const val EVENT_ID = "eventId"
     const val DOCUMENT = "document"
-    const val DOCUMENT_ID = "documentId"
     const val EDIT = "edit"
     const val PROFILE = "person"
     const val ADD_TIE = "tie"
@@ -85,10 +110,14 @@ private object Routes {
     const val GENDERS = "genders"
     const val CONTACTS = "contacts"
     const val TIMELINE = "timeline"
-    const val PERSON_ID = "personId"
+    const val GAPS = "gaps"
+    const val SEND = "send"
+    const val RECEIVE = "receive"
+    const val ID = "id"
+    const val NAME = "name"
 
-    /** Passing no id means a new person. */
-    fun edit(personId: String? = null) = "$EDIT?$PERSON_ID=${personId.orEmpty()}"
+    /** No id means a new person, who may already have a [name] - the one just looked for and not found. */
+    fun edit(personId: String? = null, name: String = "") = "$EDIT?$ID=${personId.orEmpty()}&$NAME=${Uri.encode(name)}"
 
     fun profile(personId: String) = "$PROFILE/$personId"
 
@@ -99,7 +128,10 @@ private object Routes {
     fun event(eventId: String) = "$EVENT/$eventId"
 
     /** No person means everyone's. */
-    fun timeline(personId: String? = null) = "$TIMELINE?$PERSON_ID=${personId.orEmpty()}"
+    fun timeline(personId: String? = null) = "$TIMELINE?$ID=${personId.orEmpty()}"
+
+    /** No person means whoever the network is showing; see [LookingAt]. */
+    fun send(personId: String? = null) = "$SEND?$ID=${personId.orEmpty()}"
 }
 
 private data class Tab(val route: String, val label: Int, val icon: ImageVector)
@@ -113,357 +145,360 @@ private val tabs = listOf(
 )
 
 @Composable
-fun SocialGraphApp(container: AppContainer) {
+fun SocialGraphApp(container: AppContainer, incoming: Uri?, onIncomingTaken: () -> Unit) {
     // Read from resources rather than decided here: true where the app speaks
     // Arabic, so names come out in Arabic script wherever people have them.
     CompositionLocalProvider(LocalArabicNames provides booleanResource(R.bool.prefer_arabic_names)) {
-        AppNavigation(container)
+        AppNavigation(container, incoming, onIncomingTaken)
     }
 }
 
 @Composable
-private fun AppNavigation(container: AppContainer) {
+private fun AppNavigation(container: AppContainer, incoming: Uri?, onIncomingTaken: () -> Unit) {
     val navController = rememberNavController()
     val entry by navController.currentBackStackEntryAsState()
     val route = entry?.destination?.route
+    val onTab = route in tabs.map { it.route }
+
+    // A file opened from another app: looked at first, whatever was on screen.
+    LaunchedEffect(incoming, entry != null) {
+        if (incoming == null || entry == null) return@LaunchedEffect
+        container.lookingAt.file = LookingAt.Waiting(incoming, fetched = false)
+        onIncomingTaken()
+        navController.navigate(Routes.RECEIVE) { popUpTo(Routes.RECEIVE) { inclusive = true } }
+    }
 
     Scaffold(
+        // Each screen keeps its own distance from the edges of the phone. Done
+        // here as well, it was done twice, and every title had an empty band
+        // above it.
+        contentWindowInsets = WindowInsets(0),
         bottomBar = {
-            // The bar is for the four ways of looking at the same database;
-            // a form opened on top of one of them is not a fifth place to be.
-            if (route in tabs.map { it.route }) {
-                NavigationBar {
-                    tabs.forEach { tab ->
-                        val selected = entry?.destination?.hierarchy?.any { it.route == tab.route } == true
-                        NavigationBarItem(
-                            selected = selected,
-                            onClick = { navController.switchTo(tab.route) },
-                            icon = { Icon(tab.icon, null) },
-                            label = { Text(stringResource(tab.label)) },
-                            // Material's selected pill is a hard-coded circle, the one
-                            // soft edge left in the app. Drop it and let the cyan say
-                            // which tab you are on.
-                            colors = NavigationBarItemDefaults.colors(
-                                indicatorColor = Color.Transparent,
-                                selectedIconColor = MaterialTheme.colorScheme.primary,
-                                selectedTextColor = MaterialTheme.colorScheme.primary,
-                            ),
-                        )
-                    }
-                }
+            Column {
+                NoticeBar(container.notices, modifier = if (onTab) Modifier else Modifier.navigationBarsPadding())
+                // The bar is for the ways of looking at the same database; a form
+                // opened on top of one of them is not one more place to be.
+                if (onTab) TabBar(route) { navController.switchTo(it) }
             }
         },
     ) { padding ->
         NavHost(
             navController = navController,
             startDestination = Routes.PEOPLE,
-            modifier = Modifier.padding(padding),
+            // Said to be used up, so that a screen does not leave room for the
+            // phone's own buttons twice - nor for them under the keyboard.
+            modifier = Modifier.padding(padding).consumeWindowInsets(padding).imePadding(),
         ) {
             composable(Routes.PEOPLE) {
-                val viewModel: PeopleViewModel = viewModel(
-                    factory = viewModelFactory {
-                        initializer { PeopleViewModel(container.repository) }
-                    },
-                )
                 PeopleListScreen(
-                    viewModel = viewModel,
+                    viewModel = viewModel { PeopleViewModel(container.repository, container.backups, container.desk) },
                     photos = container.photos,
-                    onOpenPerson = { id -> navController.navigate(Routes.profile(id)) },
-                    onAddPerson = { navController.navigate(Routes.edit()) },
-                    onOpenContacts = { navController.navigate(Routes.CONTACTS) },
-                    onOpenSettings = { navController.navigate(Routes.SETTINGS) },
+                    onOpenPerson = { navController.go(Routes.profile(it)) },
+                    onAddPerson = { name -> navController.go(Routes.edit(name = name)) },
+                    onAddFamilyOf = { navController.go(Routes.addTie(it)) },
+                    onOpenContacts = { navController.go(Routes.CONTACTS) },
+                    onOpenSettings = { navController.go(Routes.SETTINGS) },
+                    onOpenFile = { navController.look(it, container) },
                 )
             }
 
             composable(Routes.CONTACTS) {
                 val context = LocalContext.current.applicationContext
-                val viewModel: ContactSuggestionsViewModel = viewModel(
-                    factory = viewModelFactory {
-                        initializer {
-                            ContactSuggestionsViewModel(
-                                repository = container.repository,
-                                photos = container.photos,
-                                readContacts = { PhoneContacts.read(context.contentResolver) },
-                                remembered = PhoneContacts.Remembered(context),
-                            )
-                        }
-                    },
-                )
                 ContactSuggestionsScreen(
-                    viewModel = viewModel,
-                    onOpenPerson = { id -> navController.navigate(Routes.profile(id)) },
-                    onBack = { navController.popBackStack() },
+                    viewModel = viewModel {
+                        ContactSuggestionsViewModel(
+                            repository = container.repository,
+                            photos = container.photos,
+                            readContacts = { PhoneContacts.read(context.contentResolver) },
+                            remembered = PhoneContacts.Remembered(context),
+                        )
+                    },
+                    onOpenPerson = { navController.go(Routes.profile(it)) },
+                    onBack = navController::back,
                 )
             }
 
             composable(Routes.SETTINGS) {
-                val viewModel: SettingsViewModel = viewModel(
-                    factory = viewModelFactory {
-                        initializer {
-                            SettingsViewModel(
-                                container.repository,
-                                container.photos,
-                                container.documents,
-                            )
-                        }
-                    },
-                )
                 SettingsScreen(
-                    viewModel = viewModel,
-                    onOpenGenders = { navController.navigate(Routes.GENDERS) },
-                    onBack = { navController.popBackStack() },
+                    viewModel = viewModel { SettingsViewModel(container) },
+                    onOpenGenders = { navController.go(Routes.GENDERS) },
+                    onOpenFile = { navController.look(it, container) },
+                    onBack = navController::back,
                 )
             }
 
-            composable(
-                route = "${Routes.TIMELINE}?${Routes.PERSON_ID}={${Routes.PERSON_ID}}",
-                arguments = listOf(
-                    navArgument(Routes.PERSON_ID) {
-                        type = NavType.StringType
-                        defaultValue = ""
-                    },
-                ),
-            ) { backStackEntry ->
-                val personId = backStackEntry.arguments?.getString(Routes.PERSON_ID)?.takeIf { it.isNotEmpty() }
-                val viewModel: TimelineViewModel = viewModel(
-                    factory = viewModelFactory {
-                        initializer { TimelineViewModel(container.repository, personId) }
-                    },
-                )
+            composable(Routes.TIMELINE.withOptional(Routes.ID), listOf(optional(Routes.ID))) { at ->
                 TimelineScreen(
-                    viewModel = viewModel,
-                    onOpenPerson = { id -> navController.navigate(Routes.profile(id)) },
-                    onOpenEvent = { id -> navController.navigate(Routes.event(id)) },
-                    onBack = { navController.popBackStack() },
+                    viewModel = viewModel { TimelineViewModel(container.repository, at.text(Routes.ID).ifEmpty { null }) },
+                    onOpenPerson = { navController.go(Routes.profile(it)) },
+                    onOpenEvent = { navController.go(Routes.event(it)) },
+                    onBack = navController::back,
+                )
+            }
+
+            composable(Routes.GAPS) {
+                GapsScreen(
+                    viewModel = viewModel { GapsViewModel(container.repository, container.dismissed, container.notices, container.trash) },
+                    photos = container.photos,
+                    onOpenPerson = { navController.go(Routes.profile(it)) },
+                    onBack = navController::back,
                 )
             }
 
             composable(Routes.GENDERS) {
-                val viewModel: GendersViewModel = viewModel(
-                    factory = viewModelFactory {
-                        initializer { GendersViewModel(container.repository) }
-                    },
+                GendersScreen(
+                    viewModel = viewModel { GendersViewModel(container.repository) },
+                    photos = container.photos,
+                    onBack = navController::back,
                 )
-                GendersScreen(viewModel = viewModel, photos = container.photos, onBack = { navController.popBackStack() })
             }
 
             composable(Routes.GRAPH) {
-                val viewModel: GraphViewModel = viewModel(
-                    factory = viewModelFactory {
-                        initializer { GraphViewModel(container.repository) }
-                    },
-                )
                 GraphScreen(
-                    viewModel = viewModel,
+                    viewModel = viewModel { GraphViewModel(container.repository, container.lookingAt) },
                     photos = container.photos,
-                    onOpenPerson = { id -> navController.navigate(Routes.profile(id)) },
+                    onOpenPerson = { navController.go(Routes.profile(it)) },
+                    onSend = { navController.go(Routes.send()) },
                 )
             }
 
             composable(Routes.FAMILY) {
-                val viewModel: FamilyViewModel = viewModel(
-                    factory = viewModelFactory {
-                        initializer { FamilyViewModel(container.repository) }
-                    },
-                )
                 FamilyScreen(
-                    viewModel = viewModel,
+                    viewModel = viewModel { FamilyViewModel(container.repository, container.lookingAt) },
                     photos = container.photos,
-                    onOpenPerson = { id -> navController.navigate(Routes.profile(id)) },
+                    onOpenPerson = { navController.go(Routes.profile(it)) },
+                    onSend = { navController.go(Routes.send(it)) },
                 )
             }
 
             composable(Routes.FILES) {
-                val viewModel: DocumentsViewModel = viewModel(
-                    factory = viewModelFactory {
-                        initializer { DocumentsViewModel(container.repository, container.documents) }
-                    },
-                )
                 DocumentsScreen(
-                    viewModel = viewModel,
+                    viewModel = viewModel { DocumentsViewModel(container.repository, container.documents) },
                     files = container.documents,
-                    onOpenDocument = { id -> navController.navigate(Routes.document(id)) },
+                    onOpenDocument = { navController.go(Routes.document(it)) },
                 )
             }
 
-            composable(
-                route = "${Routes.DOCUMENT}/{${Routes.DOCUMENT_ID}}",
-                arguments = listOf(navArgument(Routes.DOCUMENT_ID) { type = NavType.StringType }),
-            ) { backStackEntry ->
-                val documentId = backStackEntry.arguments?.getString(Routes.DOCUMENT_ID).orEmpty()
-                val viewModel: DocumentViewModel = viewModel(
-                    factory = viewModelFactory {
-                        initializer {
-                            DocumentViewModel(
-                                container.repository,
-                                container.documents,
-                                container.photos,
-                                documentId,
-                            )
-                        }
-                    },
-                )
+            composable(Routes.DOCUMENT.withId(), listOf(id())) { at ->
                 DocumentScreen(
-                    viewModel = viewModel,
+                    viewModel = viewModel {
+                        DocumentViewModel(container.repository, container.documents, container.photos, at.text(Routes.ID), container.remover)
+                    },
                     files = container.documents,
                     photos = container.photos,
-                    onOpenPerson = { id -> navController.navigate(Routes.profile(id)) },
-                    onOpenEvent = { id -> navController.navigate(Routes.event(id)) },
-                    onDeleted = { navController.popBackStack() },
-                    onBack = { navController.popBackStack() },
+                    onOpenPerson = { navController.go(Routes.profile(it)) },
+                    onOpenEvent = { navController.go(Routes.event(it)) },
+                    onDeleted = navController::back,
+                    onBack = navController::back,
                 )
             }
 
             composable(Routes.EVENTS) {
-                val viewModel: EventsViewModel = viewModel(
-                    factory = viewModelFactory {
-                        initializer { EventsViewModel(container.repository) }
-                    },
-                )
                 EventsScreen(
-                    viewModel = viewModel,
+                    viewModel = viewModel { EventsViewModel(container.repository, container.dismissed) },
                     photos = container.photos,
-                    onOpenEvent = { id -> navController.navigate(Routes.event(id)) },
-                    onOpenPerson = { id -> navController.navigate(Routes.profile(id)) },
-                    onOpenTimeline = { navController.navigate(Routes.timeline()) },
+                    onOpenEvent = { navController.go(Routes.event(it)) },
+                    onOpenPerson = { navController.go(Routes.profile(it)) },
+                    onOpenTimeline = { navController.go(Routes.timeline()) },
+                    onOpenGaps = { navController.go(Routes.GAPS) },
                 )
             }
 
-            composable(
-                route = "${Routes.EVENT}/{${Routes.EVENT_ID}}",
-                arguments = listOf(navArgument(Routes.EVENT_ID) { type = NavType.StringType }),
-            ) { backStackEntry ->
-                val eventId = backStackEntry.arguments?.getString(Routes.EVENT_ID).orEmpty()
-                val viewModel: EventViewModel = viewModel(
-                    factory = viewModelFactory {
-                        initializer { EventViewModel(container.repository, eventId, container.photos, container.documents) }
-                    },
-                )
+            composable(Routes.EVENT.withId(), listOf(id())) { at ->
                 EventScreen(
-                    viewModel = viewModel,
+                    viewModel = viewModel {
+                        EventViewModel(
+                            container.repository, at.text(Routes.ID), container.photos, container.documents, container.scope, container.remover,
+                        )
+                    },
                     photos = container.photos,
                     files = container.documents,
-                    onOpenPerson = { id -> navController.navigate(Routes.profile(id)) },
-                    onOpenDocument = { id -> navController.navigate(Routes.document(id)) },
-                    onDeleted = { navController.popBackStack() },
-                    onBack = { navController.popBackStack() },
+                    onOpenPerson = { navController.go(Routes.profile(it)) },
+                    onOpenDocument = { navController.go(Routes.document(it)) },
+                    onDeleted = navController::back,
+                    onBack = navController::back,
                 )
             }
 
-            composable(
-                route = "${Routes.EDIT}?${Routes.PERSON_ID}={${Routes.PERSON_ID}}",
-                arguments = listOf(
-                    navArgument(Routes.PERSON_ID) {
-                        type = NavType.StringType
-                        defaultValue = ""
-                    },
-                ),
-            ) { backStackEntry ->
-                val personId = backStackEntry.arguments
-                    ?.getString(Routes.PERSON_ID)
-                    ?.takeIf { it.isNotEmpty() }
-
-                val viewModel: PersonEditViewModel = viewModel(
-                    factory = viewModelFactory {
-                        initializer {
-                            PersonEditViewModel(container.repository, container.photos, personId)
-                        }
-                    },
-                )
+            composable(Routes.EDIT.withOptional(Routes.ID, Routes.NAME), listOf(optional(Routes.ID), optional(Routes.NAME))) { at ->
+                val personId = at.text(Routes.ID).ifEmpty { null }
                 PersonEditScreen(
-                    viewModel = viewModel,
+                    viewModel = viewModel {
+                        PersonEditViewModel(
+                            container.repository, container.photos, personId, createSavedStateHandle(), container.remover, at.text(Routes.NAME),
+                        )
+                    },
                     photos = container.photos,
                     onSaved = { savedId ->
-                        if (personId == null) {
-                            // A person just created opens straight into their page.
-                            navController.popBackStack()
-                            navController.navigate(Routes.profile(savedId))
-                        } else {
-                            navController.popBackStack()
-                        }
+                        navController.popBackStack()
+                        // A person just created opens straight into their page.
+                        if (personId == null) navController.navigate(Routes.profile(savedId))
                     },
-                    onDeleted = {
-                        // Their page went with them, so do not land back on it.
-                        navController.popBackStack(Routes.PEOPLE, inclusive = false)
-                    },
-                    onBack = { navController.popBackStack() },
+                    // Their page went with them, so do not land back on it.
+                    onDeleted = { navController.popBackStack(Routes.PEOPLE, inclusive = false) },
+                    onBack = navController::back,
                 )
             }
 
-            composable(
-                route = "${Routes.PROFILE}/{${Routes.PERSON_ID}}",
-                arguments = listOf(navArgument(Routes.PERSON_ID) { type = NavType.StringType }),
-            ) { backStackEntry ->
-                val personId = backStackEntry.arguments?.getString(Routes.PERSON_ID).orEmpty()
-                val viewModel: PersonProfileViewModel = viewModel(
-                    factory = viewModelFactory {
-                        initializer {
-                            PersonProfileViewModel(
-                                container.repository,
-                                personId,
-                                container.photos,
-                                container.documents,
-                            )
-                        }
-                    },
-                )
+            composable(Routes.PROFILE.withId(), listOf(id())) { at ->
+                val personId = at.text(Routes.ID)
                 // Only needed for its createDraft - the profile's own "Add
                 // event" button starts an event the same way the Events
-                // tab's own FAB does, just with this person marked present
+                // tab's own button does, just with this person marked present
                 // from the start.
-                val eventsViewModel: EventsViewModel = viewModel(
-                    factory = viewModelFactory {
-                        initializer { EventsViewModel(container.repository) }
-                    },
-                )
+                val eventsViewModel: EventsViewModel = viewModel { EventsViewModel(container.repository, container.dismissed) }
                 PersonProfileScreen(
-                    viewModel = viewModel,
+                    viewModel = viewModel {
+                        PersonProfileViewModel(
+                            container.repository, personId, container.photos, container.documents, container.remover, createSavedStateHandle(),
+                        )
+                    },
                     photos = container.photos,
                     files = container.documents,
-                    onOpenDocument = { id -> navController.navigate(Routes.document(id)) },
-                    onEdit = { navController.navigate(Routes.edit(personId)) },
-                    onOpenTimeline = { navController.navigate(Routes.timeline(personId)) },
-                    onAddRelationship = { navController.navigate(Routes.addTie(personId)) },
+                    onOpenDocument = { navController.go(Routes.document(it)) },
+                    onEdit = { navController.go(Routes.edit(personId)) },
+                    onOpenTimeline = { navController.go(Routes.timeline(personId)) },
+                    onAddRelationship = { navController.go(Routes.addTie(personId)) },
                     // Walking to a neighbour keeps the trail, so Back retraces it.
-                    onOpenPerson = { other -> navController.navigate(Routes.profile(other)) },
-                    onOpenEvent = { id -> navController.navigate(Routes.event(id)) },
-                    onAddEvent = {
-                        eventsViewModel.createDraft(attendeeId = personId) { created ->
-                            navController.navigate(Routes.event(created.id))
-                        }
+                    onOpenPerson = { navController.go(Routes.profile(it)) },
+                    onOpenEvent = { navController.go(Routes.event(it)) },
+                    onAddEvent = { eventsViewModel.createDraft(attendeeId = personId) { navController.go(Routes.event(it.id)) } },
+                    onShowInGraph = {
+                        container.lookingAt.centre.value = personId
+                        navController.switchTo(Routes.GRAPH, keepPlace = false)
                     },
-                    onBack = { navController.popBackStack() },
+                    onShowInTree = {
+                        container.lookingAt.centre.value = personId
+                        navController.switchTo(Routes.FAMILY, keepPlace = false)
+                    },
+                    onSend = { navController.go(Routes.send(personId)) },
+                    onBack = navController::back,
                 )
             }
 
-            composable(
-                route = "${Routes.ADD_TIE}/{${Routes.PERSON_ID}}",
-                arguments = listOf(navArgument(Routes.PERSON_ID) { type = NavType.StringType }),
-            ) { backStackEntry ->
-                val personId = backStackEntry.arguments?.getString(Routes.PERSON_ID).orEmpty()
-                val viewModel: AddRelationshipViewModel = viewModel(
-                    factory = viewModelFactory {
-                        initializer { AddRelationshipViewModel(container.repository, personId) }
-                    },
-                )
-                val subject by container.repository.person(personId)
-                    .collectAsStateWithLifecycle(initialValue = null)
-
+            composable(Routes.ADD_TIE.withId(), listOf(id())) { at ->
                 AddRelationshipScreen(
-                    viewModel = viewModel,
-                    subjectName = subject?.name().orEmpty(),
+                    viewModel = viewModel { AddRelationshipViewModel(container.repository, at.text(Routes.ID), container.notices) },
                     photos = container.photos,
-                    onDone = { navController.popBackStack() },
-                    onBack = { navController.popBackStack() },
+                    onBack = navController::back,
+                )
+            }
+
+            composable(Routes.SEND.withOptional(Routes.ID), listOf(optional(Routes.ID))) { at ->
+                SendScreen(
+                    viewModel = viewModel {
+                        SendViewModel(container.repository, container.desk, at.text(Routes.ID).ifEmpty { null }, container.lookingAt.shown)
+                    },
+                    desk = container.desk,
+                    notices = container.notices,
+                    photos = container.photos,
+                    onBack = navController::back,
+                )
+            }
+
+            composable(Routes.RECEIVE) {
+                ReceiveScreen(
+                    viewModel = viewModel { ReceiveViewModel(container.repository, container.desk, container.lookingAt.file) },
+                    photos = container.photos,
+                    onOpenPerson = { id ->
+                        navController.popBackStack(Routes.PEOPLE, inclusive = false)
+                        navController.navigate(Routes.profile(id))
+                    },
+                    onDone = { navController.popBackStack(Routes.PEOPLE, inclusive = false) },
+                    onBack = navController::back,
                 )
             }
         }
     }
 }
 
-/** Switching tabs should never pile the same screen up on the back stack. */
-private fun NavHostController.switchTo(route: String) = navigate(route) {
-    popUpTo(graph.findStartDestination().id) { saveState = true }
+/**
+ * The five ways of looking at the same database. Drawn here rather than with
+ * Material's bar, which breaks a word that does not fit in the middle
+ * ("Personne/s") and shows where one is by a shade of colour: these words are
+ * in the narrow face, stay in one piece, and the one that is open has a bar
+ * over it as well.
+ */
+@Composable
+private fun TabBar(route: String?, onOpen: (String) -> Unit) {
+    val size = narrowLabelSize(15f)
+    Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
+        Column(modifier = Modifier.navigationBarsPadding()) {
+            HorizontalDivider()
+            Row(modifier = Modifier.fillMaxWidth().selectableGroup()) {
+                for (tab in tabs) {
+                    val selected = tab.route == route
+                    val colour = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 64.dp)
+                            .selectable(selected = selected, role = Role.Tab, onClick = { onOpen(tab.route) }),
+                    ) {
+                        Box(
+                            Modifier.fillMaxWidth().height(3.dp)
+                                .background(if (selected) MaterialTheme.colorScheme.primary else Color.Transparent),
+                        )
+                        Icon(tab.icon, null, tint = colour, modifier = Modifier.padding(top = 8.dp).size(26.dp))
+                        Text(
+                            text = stringResource(tab.label),
+                            color = colour,
+                            fontFamily = Condensed,
+                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                            fontSize = size,
+                            lineHeight = size * 1.27f,
+                            textAlign = TextAlign.Center,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(start = 2.dp, end = 2.dp, bottom = 8.dp),
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun String.withId() = "$this/{${Routes.ID}}"
+
+private fun String.withOptional(vararg names: String) = this + names.joinToString("&", prefix = "?") { "$it={$it}" }
+
+private fun id() = navArgument(Routes.ID) { type = NavType.StringType }
+
+private fun optional(name: String) = navArgument(name) {
+    type = NavType.StringType
+    defaultValue = ""
+}
+
+private fun NavBackStackEntry.text(name: String): String = arguments?.getString(name).orEmpty()
+
+/** Still arriving at a screen, or already leaving it: a second tap belongs to the first, not to what comes next. */
+private val NavHostController.settled: Boolean
+    get() = currentBackStackEntry?.lifecycle?.currentState?.isAtLeast(Lifecycle.State.RESUMED) == true
+
+private fun NavHostController.go(route: String) {
+    if (settled) navigate(route)
+}
+
+private fun NavHostController.back() {
+    if (settled) popBackStack()
+}
+
+/** Not [go]: a file picked in another app comes back a moment before this one is in front again. */
+private fun NavHostController.look(file: Uri, container: AppContainer) {
+    container.lookingAt.file = LookingAt.Waiting(file, fetched = true)
+    navigate(Routes.RECEIVE) { launchSingleTop = true }
+}
+
+/**
+ * Switching tabs should never pile the same screen up on the back stack.
+ * [keepPlace] brings a tab back as it was left; without it the tab opens
+ * afresh, for a button that asks it to show somebody in particular.
+ */
+private fun NavHostController.switchTo(route: String, keepPlace: Boolean = true) = navigate(route) {
+    popUpTo(graph.findStartDestination().id) { saveState = keepPlace }
     launchSingleTop = true
-    restoreState = true
+    restoreState = keepPlace
 }

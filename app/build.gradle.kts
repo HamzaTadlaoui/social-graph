@@ -37,8 +37,10 @@ android {
 
     buildTypes {
         release {
+            // Leaves out what is never used - most of the icon library, for one -
+            // and has the rest run as Android means it to.
             optimization {
-                enable = false
+                enable = true
             }
         }
     }
